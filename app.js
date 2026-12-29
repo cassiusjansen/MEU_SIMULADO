@@ -10,6 +10,96 @@ let examState = null;
 let timerInterval = null;
 let currentResult = null;
 let currentReviewFilter = 'erradas';
+let selectedCategoriaFilter = 'TODAS';
+
+function getCategoriaProva(p) {
+  const t = (p.titulo || '').toUpperCase();
+  if (t.includes('EXAME DE ORDEM') || t.includes('OAB')) return 'OAB';
+  if (t.includes('TJSP')) return 'TJSP';
+  const match = (p.titulo || '').trim().match(/^([A-ZÀ-Ú]{2,12})\b/);
+  if (match) return match[1];
+  return p.banca || 'Outros Concursos';
+}
+
+function getCategoriaLabel(cat) {
+  if (cat === 'OAB') return 'OAB — Exame de Ordem Unificado';
+  if (cat === 'TJSP') return 'TJSP — Tribunal de Justiça de SP';
+  return cat;
+}
+
+function setCategoriaFilter(cat) {
+  selectedCategoriaFilter = cat;
+  renderProvasAgrupadas(getAllProvas());
+}
+
+function renderProvasAgrupadas(provas) {
+  const listaProvas = document.getElementById('lista-provas');
+  if (!provas.length) {
+    listaProvas.innerHTML = '<div class="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-500">Nenhuma prova cadastrada.</div>';
+    return;
+  }
+
+  const groups = {};
+  provas.forEach(p => {
+    const cat = getCategoriaProva(p);
+    if (!groups[cat]) groups[cat] = [];
+    groups[cat].push(p);
+  });
+
+  const categorias = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+  if (selectedCategoriaFilter !== 'TODAS' && !groups[selectedCategoriaFilter]) {
+    selectedCategoriaFilter = 'TODAS';
+  }
+
+  const pillsHtml = categorias.length > 1 ? `
+    <div class="flex flex-wrap gap-2 mb-3">
+      <button onclick="setCategoriaFilter('TODAS')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${selectedCategoriaFilter === 'TODAS' ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
+        Todas (${provas.length})
+      </button>
+      ${categorias.map(cat => `
+        <button onclick="setCategoriaFilter('${escapeHtml(cat)}')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${selectedCategoriaFilter === cat ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
+          ${escapeHtml(cat)} (${groups[cat].length})
+        </button>
+      `).join('')}
+    </div>
+  ` : '';
+
+  const visibleCats = selectedCategoriaFilter === 'TODAS' ? categorias : [selectedCategoriaFilter];
+
+  const sectionsHtml = visibleCats.map(cat => {
+    const items = groups[cat].slice().sort((a, b) =>
+      a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true, sensitivity: 'base' })
+    );
+    return `
+      <details open class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden mb-4">
+        <summary class="px-4 py-3 bg-slate-100/80 dark:bg-slate-800/60 cursor-pointer flex items-center justify-between select-none">
+          <span class="font-bold text-sm sm:text-base">${escapeHtml(getCategoriaLabel(cat))}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">${items.length} ${items.length === 1 ? 'prova' : 'provas'}</span>
+        </summary>
+        <div class="divide-y divide-slate-200 dark:divide-slate-800">
+          ${items.map(p => `
+            <div class="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
+                  <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">${escapeHtml(p.banca)}</span>
+                  <span>${p.ano}</span>
+                  <span>•</span>
+                  <span>${p.questoes.length} questões</span>
+                </div>
+                <h3 class="font-semibold text-sm sm:text-base">${escapeHtml(p.titulo)}</h3>
+              </div>
+              <button onclick="startProva(${p.id})" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold">
+                Iniciar
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      </details>
+    `;
+  }).join('');
+
+  listaProvas.innerHTML = pillsHtml + sectionsHtml;
+}
 
 // --- Armazenamento Local (100% Offline) ---
 
@@ -142,24 +232,8 @@ function loadDashboard() {
       `<option value="${escapeHtml(d)}">${escapeHtml(d)} (${discCounts[d]})</option>`
     ).join('');
 
-  // Lista de provas
-  const listaProvas = document.getElementById('lista-provas');
-  listaProvas.innerHTML = provas.map(p => `
-    <div class="p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-      <div class="min-w-0 flex-1">
-        <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
-          <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">${escapeHtml(p.banca)}</span>
-          <span>${p.ano}</span>
-          <span>•</span>
-          <span>${p.questoes.length} questões</span>
-        </div>
-        <h3 class="font-semibold text-sm sm:text-base">${escapeHtml(p.titulo)}</h3>
-      </div>
-      <button onclick="startProva(${p.id})" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold">
-        Iniciar
-      </button>
-    </div>
-  `).join('');
+  // Lista de provas agrupadas por seção e em ordem alfabética
+  renderProvasAgrupadas(provas);
 
   // Gráfico por disciplina
   const discStats = {};
