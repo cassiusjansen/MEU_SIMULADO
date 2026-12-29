@@ -109,6 +109,23 @@
             </button>
           </div>
         </div>
+        <div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
+          <select id="select-qtd-treino" class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+            <option value="20">20 questões</option>
+            <option value="10">10 questões</option>
+            <option value="40">40 questões</option>
+            <option value="TODAS">Todas</option>
+          </select>
+          <select id="select-filtro-treino" class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+            <option value="TODAS">Qualquer questão</option>
+            <option value="INEDITAS">Apenas inéditas</option>
+            <option value="COMENTADAS">Apenas com comentário</option>
+          </select>
+          <label class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="toggle-embaralhar-treino" checked class="w-3.5 h-3.5 rounded accent-indigo-600" />
+            <span>Embaralhar</span>
+          </label>
+        </div>
       </div>
 
       <!-- Provas + Gráfico -->
@@ -122,11 +139,6 @@
           <div id="box-foco-semana" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
             <h2 class="text-sm font-bold text-amber-700 dark:text-amber-300">🎯 Foco da Semana (Menor Desempenho)</h2>
             <div id="foco-semana-lista" class="space-y-2"></div>
-          </div>
-
-          <div class="space-y-3">
-            <h2 class="text-lg font-semibold">Evolução das Notas</h2>
-            <div id="grafico-evolucao" class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"></div>
           </div>
 
           <div class="space-y-3">
@@ -251,8 +263,15 @@
             <button id="tab-acertadas" onclick="filterReview('acertadas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Acertadas</button>
             <button id="tab-branco" onclick="filterReview('branco')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Em branco</button>
             <button id="tab-revisao" onclick="filterReview('revisao')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Revisão</button>
+            <button id="tab-duvida" onclick="filterReview('duvida')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Dúvida/Chute</button>
             <button id="tab-todas" onclick="filterReview('todas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Todas</button>
           </div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="input-review-search" oninput="filterReview(currentReviewFilter)" placeholder="Buscar por palavra no enunciado ou comentário..." class="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm" />
+          <select id="select-review-disciplina" onchange="filterReview(currentReviewFilter)" class="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm">
+            <option value="TODAS">Todas as disciplinas</option>
+          </select>
         </div>
         <div id="res-lista-questoes" class="space-y-4"></div>
       </div>

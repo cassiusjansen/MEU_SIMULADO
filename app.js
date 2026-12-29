@@ -193,33 +193,7 @@ function escapeHtml(str) {
 function changeFontSize(delta) {
   fontSizePx = Math.min(22, Math.max(13, fontSizePx + delta * 1.5));
   localStorage.setItem(KEY_FONT_SIZE, String(fontSizePx));
-  // Botões de confiança
-  const conf = resp.confianca || null;
-  ['certeza', 'duvida', 'chute'].forEach(c => {
-    const btn = document.getElementById(`conf-${c}`);
-    if (!btn) return;
-    if (conf === c) {
-      const activeCls = c === 'certeza'
-        ? 'bg-emerald-600 text-white border-emerald-600'
-        : c === 'duvida'
-          ? 'bg-amber-500 text-white border-amber-500'
-          : 'bg-purple-600 text-white border-purple-600';
-      btn.className = `px-2.5 py-1 rounded-lg border font-semibold ${activeCls}`;
-    } else {
-      btn.className = 'px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium';
-    }
-  });
-
   applyFontSize();
-}
-
-function setConfianca(nivel) {
-  const q = examState.questoes[examState.currentIndex];
-  const prev = examState.respostas[q.id] || { alternativa: null, revisao: false, riscadas: [] };
-  examState.respostas[q.id] = { ...prev, confianca: prev.confianca === nivel ? null : nivel };
-  persistExamState();
-  renderCurrentQuestion();
-  renderSidebarGrid();
 }
 
 function applyFontSize() {
@@ -343,9 +317,6 @@ function loadDashboard() {
   // Foco da Semana (3 disciplinas com pior desempenho)
   renderFocoSemana(discStats);
 
-  // Evolução das Notas (últimas 10 tentativas)
-  renderGraficoEvolucao(tentativas);
-
   // Histórico
   const hist = document.getElementById('lista-historico');
   if (!tentativas.length) {
@@ -415,33 +386,6 @@ function startTreinoRapidoDisciplina(disc) {
   const sel = document.getElementById('select-disciplina-treino');
   if (sel) sel.value = disc;
   startTreinoDisciplina();
-}
-
-function renderGraficoEvolucao(tentativas) {
-  const el = document.getElementById('grafico-evolucao');
-  if (!el) return;
-  const recent = tentativas.slice(0, 10).reverse();
-  if (!recent.length) {
-    el.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">Conclua simulados para acompanhar sua evolução.</p>';
-    return;
-  }
-  el.innerHTML = `
-    <div class="flex items-end gap-2 h-28 pt-4">
-      ${recent.map((t, i) => {
-        const h = Math.max(8, Math.round(t.percentual));
-        const col = t.aprovado ? 'bg-emerald-500' : 'bg-rose-500';
-        return `
-          <div class="flex-1 flex flex-col items-center gap-1 min-w-0" title="${escapeHtml(t.prova_titulo)}: ${t.percentual}%">
-            <span class="text-[10px] font-bold text-slate-600 dark:text-slate-300">${Math.round(t.percentual)}%</span>
-            <div class="w-full max-w-[28px] h-20 bg-slate-100 dark:bg-slate-800 rounded-t-md flex items-end overflow-hidden">
-              <div class="w-full ${col} rounded-t-md transition-all" style="height: ${h}%"></div>
-            </div>
-            <span class="text-[10px] text-slate-400">#${i + 1}</span>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `;
 }
 
 function deleteTentativa(id) {
@@ -556,15 +500,55 @@ function startProva(provaId) {
   });
 }
 
+function shuffleArray(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function getAnsweredQuestionIds() {
+  const ids = new Set();
+  getTentativas().forEach(t => (t.itens || []).forEach(it => {
+    if (it.alternativa_marcada) ids.add(it.questao_id);
+  }));
+  return ids;
+}
+
+function getWrongErrorCounts() {
+  const counts = {};
+  getTentativas().forEach(t => (t.itens || []).forEach(it => {
+    if (!it.correta) counts[it.questao_id] = (counts[it.questao_id] || 0) + 1;
+  }));
+  return counts;
+}
+
 function startTreinoDisciplina() {
   const disc = document.getElementById('select-disciplina-treino').value;
-  const all = getAllQuestoesFlat();
-  const filtered = disc === 'TODAS' ? all : all.filter(q => q.disciplina === disc);
-  if (!filtered.length) return showToast('Nenhuma questão encontrada.', 'error');
+  const qtd = document.getElementById('select-qtd-treino')?.value || 'TODAS';
+  const filtro = document.getElementById('select-filtro-treino')?.value || 'TODAS';
+  const embaralhar = Boolean(document.getElementById('toggle-embaralhar-treino')?.checked);
+
+  let filtered = getAllQuestoesFlat();
+  if (disc !== 'TODAS') filtered = filtered.filter(q => q.disciplina === disc);
+  if (filtro === 'INEDITAS') {
+    const answered = getAnsweredQuestionIds();
+    filtered = filtered.filter(q => !answered.has(q.id));
+  } else if (filtro === 'COMENTADAS') {
+    const comments = getCommentsMap();
+    filtered = filtered.filter(q => (q.comentario && q.comentario.trim()) || (comments[q.id] && comments[q.id].trim()));
+  }
+
+  if (!filtered.length) return showToast('Nenhuma questão encontrada com esses filtros.', 'error');
+  if (embaralhar) filtered = shuffleArray(filtered);
+  if (qtd !== 'TODAS') filtered = filtered.slice(0, Number(qtd));
+
   const modoEstudo = Boolean(document.getElementById('toggle-modo-estudo')?.checked);
   initExamState({
     provaId: null,
-    titulo: disc === 'TODAS' ? 'Treino Geral' : `Treino: ${disc}`,
+    titulo: disc === 'TODAS' ? `Treino Geral (${filtered.length}q)` : `Treino: ${disc} (${filtered.length}q)`,
     modo: 'treino_disciplina',
     modoEstudo,
     notaCorte: 50,
@@ -575,12 +559,16 @@ function startTreinoDisciplina() {
 
 function startRefazerErros() {
   const wrongIds = new Set(getWrongQuestionIds());
-  const filtered = getAllQuestoesFlat().filter(q => wrongIds.has(q.id));
+  const errCounts = getWrongErrorCounts();
+  // Prioridade SRS: questões erradas mais vezes aparecem primeiro
+  const filtered = getAllQuestoesFlat()
+    .filter(q => wrongIds.has(q.id))
+    .sort((a, b) => (errCounts[b.id] || 0) - (errCounts[a.id] || 0));
   if (!filtered.length) return showToast('Você ainda não tem questões erradas!', 'info');
   const modoEstudo = Boolean(document.getElementById('toggle-modo-estudo')?.checked);
   initExamState({
     provaId: null,
-    titulo: 'Refazer Questões que Errei',
+    titulo: 'Refazer Erros (Prioridade SRS)',
     modo: 'refazer_erros',
     modoEstudo,
     notaCorte: 50,
@@ -708,15 +696,17 @@ function renderCurrentQuestion() {
     }
 
     return `
-      <div class="flex items-stretch gap-1.5">
-        <button onclick="selectAlternativa('${a.key}')" class="flex-1 text-left p-3.5 sm:p-4 rounded-xl border ${cls} flex items-start gap-3 transition ${isRiscada ? 'opacity-45 line-through' : ''}">
-          <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-sm font-bold ${selected ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${a.key}</span>
-          <span class="leading-relaxed">${escapeHtml(a.text)}</span>
-        </button>
-        <button onclick="toggleRiscarAlternativa('${a.key}')" title="${isRiscada ? 'Restaurar alternativa' : 'Riscar alternativa descartada'}" class="px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs ${isRiscada ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'}">
-          ✂️
-        </button>
-      </div>
+      <button
+        onclick="selectAlternativa('${a.key}')"
+        oncontextmenu="event.preventDefault(); toggleRiscarAlternativa('${a.key}');"
+        ontouchstart="startLongPressRiscar('${a.key}')"
+        ontouchend="cancelLongPressRiscar()"
+        ontouchmove="cancelLongPressRiscar()"
+        title="Clique para marcar • Botão direito (ou segurar) para riscar"
+        class="w-full text-left p-3.5 sm:p-4 rounded-xl border ${cls} flex items-start gap-3 transition select-none ${isRiscada ? 'opacity-45 line-through' : ''}">
+        <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-sm font-bold ${selected ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${a.key}</span>
+        <span class="leading-relaxed">${escapeHtml(a.text)}</span>
+      </button>
     `;
   }).join('');
 
@@ -767,7 +757,30 @@ function setConfianca(nivel) {
   renderSidebarGrid();
 }
 
+let longPressTimer = null;
+let longPressTriggered = false;
+
+function startLongPressRiscar(letra) {
+  longPressTriggered = false;
+  cancelLongPressRiscar();
+  longPressTimer = setTimeout(() => {
+    longPressTriggered = true;
+    toggleRiscarAlternativa(letra);
+  }, 450);
+}
+
+function cancelLongPressRiscar() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+}
+
 function selectAlternativa(letra) {
+  if (longPressTriggered) {
+    longPressTriggered = false;
+    return;
+  }
   const q = examState.questoes[examState.currentIndex];
   const prev = examState.respostas[q.id] || { alternativa: null, revisao: false, riscadas: [] };
   const nova = prev.alternativa === letra ? null : letra;
@@ -986,12 +999,22 @@ function showResult(result) {
     `;
   }).join('');
 
+  // Popular filtro de disciplinas da revisão e limpar busca
+  const selDisc = document.getElementById('select-review-disciplina');
+  if (selDisc) {
+    const discs = Array.from(new Set((result.itens || []).map(i => i.disciplina))).sort();
+    selDisc.innerHTML = '<option value="TODAS">Todas as disciplinas</option>' +
+      discs.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+  }
+  const searchEl = document.getElementById('input-review-search');
+  if (searchEl) searchEl.value = '';
+
   filterReview('erradas');
 }
 
 function filterReview(mode) {
   currentReviewFilter = mode;
-  ['erradas', 'acertadas', 'branco', 'revisao', 'todas'].forEach(m => {
+  ['erradas', 'acertadas', 'branco', 'revisao', 'duvida', 'todas'].forEach(m => {
     const btn = document.getElementById(`tab-${m}`);
     if (btn) {
       btn.className = m === mode
@@ -1000,13 +1023,29 @@ function filterReview(mode) {
     }
   });
 
+  const comments = getCommentsMap();
+  const discFilter = document.getElementById('select-review-disciplina')?.value || 'TODAS';
+  const query = (document.getElementById('input-review-search')?.value || '').trim().toLowerCase();
+
   let itens = currentResult.itens;
   if (mode === 'erradas') itens = itens.filter(i => !i.correta && i.alternativa_marcada);
   if (mode === 'acertadas') itens = itens.filter(i => i.correta);
   if (mode === 'branco') itens = itens.filter(i => !i.alternativa_marcada);
   if (mode === 'revisao') itens = itens.filter(i => i.marcada_para_revisao);
+  if (mode === 'duvida') itens = itens.filter(i => i.confianca === 'duvida' || i.confianca === 'chute');
 
-  const comments = getCommentsMap();
+  if (discFilter !== 'TODAS') {
+    itens = itens.filter(i => i.disciplina === discFilter);
+  }
+  if (query) {
+    itens = itens.filter(i => {
+      const c = (comments[i.questao_id] !== undefined ? comments[i.questao_id] : (i.comentario || '')).toLowerCase();
+      return (i.enunciado || '').toLowerCase().includes(query)
+        || (i.disciplina || '').toLowerCase().includes(query)
+        || c.includes(query);
+    });
+  }
+
   const container = document.getElementById('res-lista-questoes');
   if (!itens.length) {
     container.innerHTML = '<div class="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-500">Nenhuma questão neste filtro.</div>';
