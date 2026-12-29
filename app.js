@@ -4,10 +4,17 @@ const KEY_CUSTOM_PROVAS = 'ms_pwa_custom_provas_v1';
 const KEY_TENTATIVAS = 'ms_pwa_tentativas_v1';
 const KEY_COMMENTS = 'ms_pwa_comments_v1';
 const KEY_PREMIUM = 'ms_pwa_premium_v1';
+const KEY_FONT_SIZE = 'ms_pwa_font_size_v1';
 
 let currentView = 'dashboard';
 let examState = null;
 let timerInterval = null;
+let lastTickAt = null;
+let toastTimer = null;
+let isSubmitting = false;
+let zenTimer = false;
+let sidebarFilter = 'todas';
+let fontSizePx = Number(localStorage.getItem(KEY_FONT_SIZE) || 16);
 let currentResult = null;
 let currentReviewFilter = 'erradas';
 let selectedCategoriaFilter = 'TODAS';
@@ -158,11 +165,12 @@ function toggleTheme() {
 
 function showToast(message, type = 'info') {
   const el = document.getElementById('toast');
+  if (toastTimer) clearTimeout(toastTimer);
   el.textContent = message;
   el.className = 'fixed bottom-5 right-5 left-5 sm:left-auto z-50 sm:max-w-sm px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-center sm:text-left ';
   el.className += type === 'error' ? 'bg-rose-600 text-white' : type === 'success' ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white';
   el.classList.remove('hidden');
-  setTimeout(() => el.classList.add('hidden'), 3200);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
 }
 
 function formatTime(totalSeconds) {
@@ -174,7 +182,72 @@ function formatTime(totalSeconds) {
 }
 
 function escapeHtml(str) {
-  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function changeFontSize(delta) {
+  fontSizePx = Math.min(22, Math.max(13, fontSizePx + delta * 1.5));
+  localStorage.setItem(KEY_FONT_SIZE, String(fontSizePx));
+  // Botões de confiança
+  const conf = resp.confianca || null;
+  ['certeza', 'duvida', 'chute'].forEach(c => {
+    const btn = document.getElementById(`conf-${c}`);
+    if (!btn) return;
+    if (conf === c) {
+      const activeCls = c === 'certeza'
+        ? 'bg-emerald-600 text-white border-emerald-600'
+        : c === 'duvida'
+          ? 'bg-amber-500 text-white border-amber-500'
+          : 'bg-purple-600 text-white border-purple-600';
+      btn.className = `px-2.5 py-1 rounded-lg border font-semibold ${activeCls}`;
+    } else {
+      btn.className = 'px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium';
+    }
+  });
+
+  applyFontSize();
+}
+
+function setConfianca(nivel) {
+  const q = examState.questoes[examState.currentIndex];
+  const prev = examState.respostas[q.id] || { alternativa: null, revisao: false, riscadas: [] };
+  examState.respostas[q.id] = { ...prev, confianca: prev.confianca === nivel ? null : nivel };
+  persistExamState();
+  renderCurrentQuestion();
+  renderSidebarGrid();
+}
+
+function applyFontSize() {
+  const en = document.getElementById('q-enunciado');
+  const alts = document.getElementById('q-alternativas');
+  if (en) en.style.fontSize = `${fontSizePx}px`;
+  if (alts) alts.style.fontSize = `${Math.max(13, fontSizePx - 1)}px`;
+}
+
+function toggleZenTimer() {
+  zenTimer = !zenTimer;
+  const el = document.getElementById('sim-timer');
+  if (el) el.classList.toggle('hidden', zenTimer);
+  const btn = document.getElementById('btn-zen-timer');
+  if (btn) btn.textContent = zenTimer ? '🙈' : '👁️';
+}
+
+function setSidebarFilter(mode) {
+  sidebarFilter = mode;
+  ['todas', 'branco', 'revisao', 'duvida'].forEach(m => {
+    const btn = document.getElementById(`sf-${m}`);
+    if (btn) {
+      btn.className = m === mode
+        ? 'px-2 py-1 rounded text-[11px] font-semibold bg-indigo-600 text-white'
+        : 'px-2 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-800';
+    }
+  });
+  renderSidebarGrid();
 }
 
 // --- Navegação ---
@@ -267,6 +340,12 @@ function loadDashboard() {
     }).join('');
   }
 
+  // Foco da Semana (3 disciplinas com pior desempenho)
+  renderFocoSemana(discStats);
+
+  // Evolução das Notas (últimas 10 tentativas)
+  renderGraficoEvolucao(tentativas);
+
   // Histórico
   const hist = document.getElementById('lista-historico');
   if (!tentativas.length) {
@@ -280,11 +359,11 @@ function loadDashboard() {
               <th class="px-3 py-2.5">Simulado</th>
               <th class="px-3 py-2.5">Nota</th>
               <th class="px-3 py-2.5">Status</th>
-              <th class="px-3 py-2.5 text-right">Ação</th>
+              <th class="px-3 py-2.5 text-right">Ações</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-            ${tentativas.slice(0, 15).map(t => `
+            ${tentativas.slice(0, 20).map(t => `
               <tr>
                 <td class="px-3 py-2.5 font-medium">${escapeHtml(t.prova_titulo)}</td>
                 <td class="px-3 py-2.5">${t.total_acertos}/${t.total_questoes} (${t.percentual}%)</td>
@@ -293,8 +372,9 @@ function loadDashboard() {
                     ${t.aprovado ? 'APROVADO' : 'REPROVADO'}
                   </span>
                 </td>
-                <td class="px-3 py-2.5 text-right">
+                <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-2">
                   <button onclick="openTentativa(${t.id})" class="text-indigo-600 dark:text-indigo-400 font-semibold">Revisar</button>
+                  <button onclick="deleteTentativa(${t.id})" title="Excluir tentativa" class="text-rose-500 hover:text-rose-600 font-semibold">✕</button>
                 </td>
               </tr>
             `).join('')}
@@ -303,6 +383,116 @@ function loadDashboard() {
       </div>
     `;
   }
+}
+
+function renderFocoSemana(discStats) {
+  const box = document.getElementById('box-foco-semana');
+  const list = document.getElementById('foco-semana-lista');
+  if (!box || !list) return;
+  const arr = Object.entries(discStats)
+    .map(([disc, st]) => ({ disc, total: st.total, acertos: st.acertos, pct: Math.round((st.acertos / st.total) * 1000) / 10 }))
+    .sort((a, b) => a.pct - b.pct || b.total - a.total)
+    .slice(0, 3);
+  if (!arr.length) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  list.innerHTML = arr.map(d => `
+    <div class="flex items-center justify-between gap-2 text-xs bg-white/70 dark:bg-slate-900/70 px-3 py-2 rounded-lg">
+      <div class="min-w-0">
+        <p class="font-semibold truncate">${escapeHtml(d.disc)}</p>
+        <p class="text-slate-500 dark:text-slate-400">${d.acertos}/${d.total} acertos (${d.pct}%)</p>
+      </div>
+      <button onclick="startTreinoRapidoDisciplina('${escapeHtml(d.disc)}')" class="shrink-0 px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold">
+        Treinar
+      </button>
+    </div>
+  `).join('');
+}
+
+function startTreinoRapidoDisciplina(disc) {
+  const sel = document.getElementById('select-disciplina-treino');
+  if (sel) sel.value = disc;
+  startTreinoDisciplina();
+}
+
+function renderGraficoEvolucao(tentativas) {
+  const el = document.getElementById('grafico-evolucao');
+  if (!el) return;
+  const recent = tentativas.slice(0, 10).reverse();
+  if (!recent.length) {
+    el.innerHTML = '<p class="text-sm text-slate-500 dark:text-slate-400">Conclua simulados para acompanhar sua evolução.</p>';
+    return;
+  }
+  el.innerHTML = `
+    <div class="flex items-end gap-2 h-28 pt-4">
+      ${recent.map((t, i) => {
+        const h = Math.max(8, Math.round(t.percentual));
+        const col = t.aprovado ? 'bg-emerald-500' : 'bg-rose-500';
+        return `
+          <div class="flex-1 flex flex-col items-center gap-1 min-w-0" title="${escapeHtml(t.prova_titulo)}: ${t.percentual}%">
+            <span class="text-[10px] font-bold text-slate-600 dark:text-slate-300">${Math.round(t.percentual)}%</span>
+            <div class="w-full max-w-[28px] h-20 bg-slate-100 dark:bg-slate-800 rounded-t-md flex items-end overflow-hidden">
+              <div class="w-full ${col} rounded-t-md transition-all" style="height: ${h}%"></div>
+            </div>
+            <span class="text-[10px] text-slate-400">#${i + 1}</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function deleteTentativa(id) {
+  if (!confirm('Excluir esta tentativa do histórico?')) return;
+  const list = getTentativas().filter(t => t.id !== id);
+  saveTentativas(list);
+  showToast('Tentativa excluída.');
+  loadDashboard();
+}
+
+function exportBackup() {
+  const payload = {
+    app: 'Meu Simulado',
+    version: 1,
+    exported_at: new Date().toISOString(),
+    tentativas: getTentativas(),
+    comentarios: getCommentsMap(),
+    provas_custom: getCustomProvas(),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `meu_simulado_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Backup baixado com sucesso!');
+}
+
+function importBackup(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      if (!data || typeof data !== 'object') throw new Error('Arquivo inválido.');
+      if (Array.isArray(data.tentativas)) saveTentativas(data.tentativas);
+      if (data.comentarios && typeof data.comentarios === 'object') {
+        localStorage.setItem(KEY_COMMENTS, JSON.stringify(data.comentarios));
+      }
+      if (Array.isArray(data.provas_custom)) saveCustomProvas(data.provas_custom);
+      showToast('Backup restaurado com sucesso!');
+      loadDashboard();
+    } catch (err) {
+      showToast('Erro ao restaurar backup: arquivo JSON inválido.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+  reader.readAsText(file);
 }
 
 function checkSavedExamBanner() {
@@ -344,13 +534,23 @@ function clearHistorico() {
 
 // --- Simulado ---
 
+function getNotaCorteProva(titulo) {
+  const t = (titulo || '').toUpperCase();
+  if (t.includes('EXAME DE ORDEM') || t.includes('OAB')) return 50;
+  if (t.includes('TJSP')) return 70;
+  return 50;
+}
+
 function startProva(provaId) {
   const prova = getAllProvas().find(p => p.id === provaId);
   if (!prova || !prova.questoes.length) return showToast('Prova sem questões.', 'error');
+  const modoEstudo = Boolean(document.getElementById('toggle-modo-estudo')?.checked);
   initExamState({
     provaId: prova.id,
     titulo: prova.titulo,
     modo: 'prova_completa',
+    modoEstudo,
+    notaCorte: getNotaCorteProva(prova.titulo),
     duracaoMinutos: prova.duracao_minutos || 300,
     questoes: prova.questoes,
   });
@@ -361,10 +561,13 @@ function startTreinoDisciplina() {
   const all = getAllQuestoesFlat();
   const filtered = disc === 'TODAS' ? all : all.filter(q => q.disciplina === disc);
   if (!filtered.length) return showToast('Nenhuma questão encontrada.', 'error');
+  const modoEstudo = Boolean(document.getElementById('toggle-modo-estudo')?.checked);
   initExamState({
     provaId: null,
     titulo: disc === 'TODAS' ? 'Treino Geral' : `Treino: ${disc}`,
     modo: 'treino_disciplina',
+    modoEstudo,
+    notaCorte: 50,
     duracaoMinutos: Math.max(15, filtered.length * 4),
     questoes: filtered,
   });
@@ -374,19 +577,27 @@ function startRefazerErros() {
   const wrongIds = new Set(getWrongQuestionIds());
   const filtered = getAllQuestoesFlat().filter(q => wrongIds.has(q.id));
   if (!filtered.length) return showToast('Você ainda não tem questões erradas!', 'info');
+  const modoEstudo = Boolean(document.getElementById('toggle-modo-estudo')?.checked);
   initExamState({
     provaId: null,
     titulo: 'Refazer Questões que Errei',
     modo: 'refazer_erros',
+    modoEstudo,
+    notaCorte: 50,
     duracaoMinutos: Math.max(15, filtered.length * 4),
     questoes: filtered,
   });
 }
 
-function initExamState({ provaId, titulo, modo, duracaoMinutos, questoes }) {
+function initExamState({ provaId, titulo, modo, modoEstudo = false, notaCorte = 50, duracaoMinutos, questoes }) {
+  if (localStorage.getItem(KEY_EXAM)) {
+    if (!confirm('Já existe um simulado em andamento salvo neste aparelho. Deseja substituí-lo por este novo?')) {
+      return;
+    }
+  }
   const totalSec = duracaoMinutos * 60;
   examState = {
-    provaId, titulo, modo, questoes,
+    provaId, titulo, modo, modoEstudo, notaCorte, questoes,
     currentIndex: 0,
     respostas: {},
     dataInicio: new Date().toISOString(),
@@ -394,7 +605,9 @@ function initExamState({ provaId, titulo, modo, duracaoMinutos, questoes }) {
     remainingSec: totalSec,
     elapsedSec: 0,
     paused: false,
+    timeUpAlerted: false,
   };
+  sidebarFilter = 'todas';
   persistExamState();
   enterSimuladoView();
 }
@@ -406,23 +619,39 @@ function persistExamState() {
 function enterSimuladoView() {
   navigate('simulado');
   document.getElementById('sim-titulo').textContent = examState.titulo;
-  document.getElementById('sim-modo-badge').textContent =
-    examState.modo === 'prova_completa' ? 'Prova Completa' : examState.modo === 'refazer_erros' ? 'Refazer Erros' : 'Treino';
+  const baseModo = examState.modo === 'prova_completa' ? 'Prova Completa' : examState.modo === 'refazer_erros' ? 'Refazer Erros' : 'Treino';
+  document.getElementById('sim-modo-badge').textContent = examState.modoEstudo ? `${baseModo} • Modo Estudo` : baseModo;
+  setSidebarFilter('todas');
   renderCurrentQuestion();
-  renderSidebarGrid();
+  applyFontSize();
   startTimer();
 }
 
 function startTimer() {
   if (timerInterval) clearInterval(timerInterval);
+  lastTickAt = Date.now();
   updateTimerDisplay();
   timerInterval = setInterval(() => {
-    if (!examState || examState.paused) return;
-    examState.elapsedSec += 1;
-    if (examState.remainingSec > 0) examState.remainingSec -= 1;
+    if (!examState || examState.paused) {
+      lastTickAt = Date.now();
+      return;
+    }
+    const now = Date.now();
+    const delta = Math.floor((now - lastTickAt) / 1000);
+    if (delta <= 0) return;
+    lastTickAt += delta * 1000;
+    examState.elapsedSec += delta;
+    examState.remainingSec = Math.max(0, examState.remainingSec - delta);
+    if (!examState.tempos) examState.tempos = {};
+    const curQ = examState.questoes[examState.currentIndex];
+    if (curQ) examState.tempos[curQ.id] = (examState.tempos[curQ.id] || 0) + delta;
     updateTimerDisplay();
+    if (examState.remainingSec === 0 && !examState.timeUpAlerted) {
+      examState.timeUpAlerted = true;
+      showToast('⏰ Tempo esgotado! Você pode finalizar ou continuar revisando.', 'error');
+    }
     if (examState.elapsedSec % 5 === 0) persistExamState();
-  }, 1000);
+  }, 500);
 }
 
 function updateTimerDisplay() {
@@ -441,7 +670,8 @@ function toggleTimerPause() {
 
 function renderCurrentQuestion() {
   const q = examState.questoes[examState.currentIndex];
-  const resp = examState.respostas[q.id] || { alternativa: null, revisao: false };
+  const resp = examState.respostas[q.id] || { alternativa: null, revisao: false, riscadas: [] };
+  const riscadas = Array.isArray(resp.riscadas) ? resp.riscadas : [];
 
   document.getElementById('q-numero-badge').textContent = `Questão ${q.numero}`;
   document.getElementById('q-disciplina-badge').textContent = q.disciplina;
@@ -461,27 +691,101 @@ function renderCurrentQuestion() {
   ];
   if (q.alternativa_e && q.alternativa_e.trim()) alts.push({ key: 'E', text: q.alternativa_e });
 
+  const showFeedback = Boolean(examState.modoEstudo && resp.alternativa);
+
   document.getElementById('q-alternativas').innerHTML = alts.map(a => {
     const selected = resp.alternativa === a.key;
-    const cls = selected
-      ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 ring-1 ring-indigo-500'
-      : 'border-slate-200 dark:border-slate-800';
+    const isRiscada = riscadas.includes(a.key);
+    let cls = 'border-slate-200 dark:border-slate-800';
+    if (showFeedback) {
+      if (q.gabarito === a.key || q.gabarito === '*') {
+        cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 ring-1 ring-emerald-500';
+      } else if (selected) {
+        cls = 'border-rose-500 bg-rose-50 dark:bg-rose-950/50 ring-1 ring-rose-500';
+      }
+    } else if (selected) {
+      cls = 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 ring-1 ring-indigo-500';
+    }
+
     return `
-      <button onclick="selectAlternativa('${a.key}')" class="w-full text-left p-3.5 sm:p-4 rounded-xl border ${cls} flex items-start gap-3 transition">
-        <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-sm font-bold ${selected ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${a.key}</span>
-        <span class="text-sm sm:text-base leading-relaxed">${escapeHtml(a.text)}</span>
-      </button>
+      <div class="flex items-stretch gap-1.5">
+        <button onclick="selectAlternativa('${a.key}')" class="flex-1 text-left p-3.5 sm:p-4 rounded-xl border ${cls} flex items-start gap-3 transition ${isRiscada ? 'opacity-45 line-through' : ''}">
+          <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-sm font-bold ${selected ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${a.key}</span>
+          <span class="leading-relaxed">${escapeHtml(a.text)}</span>
+        </button>
+        <button onclick="toggleRiscarAlternativa('${a.key}')" title="${isRiscada ? 'Restaurar alternativa' : 'Riscar alternativa descartada'}" class="px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs ${isRiscada ? 'bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'}">
+          ✂️
+        </button>
+      </div>
     `;
   }).join('');
+
+  // Feedback imediato no Modo Estudo
+  const fbEl = document.getElementById('q-estudo-feedback');
+  if (showFeedback) {
+    const correta = q.gabarito === '*' || resp.alternativa === q.gabarito;
+    fbEl.className = `mt-4 p-4 rounded-xl border text-sm space-y-1.5 ${
+      correta
+        ? 'border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+        : 'border-rose-500/40 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200'
+    }`;
+    fbEl.innerHTML = `
+      <p class="font-bold">${correta ? '✓ Resposta correta!' : `✗ Incorreta — Gabarito: ${q.gabarito === '*' ? 'Anulada (*)' : q.gabarito}`}</p>
+      ${q.comentario ? `<p class="text-xs sm:text-sm opacity-90">${escapeHtml(q.comentario)}</p>` : '<p class="text-xs opacity-70">Sem comentário cadastrado para esta questão.</p>'}
+    `;
+    fbEl.classList.remove('hidden');
+  } else {
+    fbEl.classList.add('hidden');
+  }
+
+  // Botões de confiança
+  const conf = resp.confianca || null;
+  ['certeza', 'duvida', 'chute'].forEach(c => {
+    const btn = document.getElementById(`conf-${c}`);
+    if (!btn) return;
+    if (conf === c) {
+      const activeCls = c === 'certeza'
+        ? 'bg-emerald-600 text-white border-emerald-600'
+        : c === 'duvida'
+          ? 'bg-amber-500 text-white border-amber-500'
+          : 'bg-purple-600 text-white border-purple-600';
+      btn.className = `px-2.5 py-1 rounded-lg border font-semibold ${activeCls}`;
+    } else {
+      btn.className = 'px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium';
+    }
+  });
+
+  applyFontSize();
+}
+
+function setConfianca(nivel) {
+  const q = examState.questoes[examState.currentIndex];
+  const prev = examState.respostas[q.id] || { alternativa: null, revisao: false, riscadas: [] };
+  examState.respostas[q.id] = { ...prev, confianca: prev.confianca === nivel ? null : nivel };
+  persistExamState();
+  renderCurrentQuestion();
+  renderSidebarGrid();
 }
 
 function selectAlternativa(letra) {
   const q = examState.questoes[examState.currentIndex];
-  const prev = examState.respostas[q.id] || { alternativa: null, revisao: false };
-  examState.respostas[q.id] = { ...prev, alternativa: letra };
+  const prev = examState.respostas[q.id] || { alternativa: null, revisao: false, riscadas: [] };
+  const nova = prev.alternativa === letra ? null : letra;
+  examState.respostas[q.id] = { ...prev, alternativa: nova };
   persistExamState();
   renderCurrentQuestion();
   renderSidebarGrid();
+}
+
+function toggleRiscarAlternativa(letra) {
+  const q = examState.questoes[examState.currentIndex];
+  const prev = examState.respostas[q.id] || { alternativa: null, revisao: false, riscadas: [] };
+  const riscadas = new Set(Array.isArray(prev.riscadas) ? prev.riscadas : []);
+  if (riscadas.has(letra)) riscadas.delete(letra);
+  else riscadas.add(letra);
+  examState.respostas[q.id] = { ...prev, riscadas: Array.from(riscadas) };
+  persistExamState();
+  renderCurrentQuestion();
 }
 
 function toggleRevisao() {
@@ -506,19 +810,56 @@ function prevQuestion() { if (examState.currentIndex > 0) goToQuestion(examState
 
 function renderSidebarGrid() {
   let answeredCount = 0;
-  document.getElementById('sim-grid-questoes').innerHTML = examState.questoes.map((q, idx) => {
+  const buttons = [];
+  examState.questoes.forEach((q, idx) => {
     const r = examState.respostas[q.id];
-    const hasAnswer = r && r.alternativa;
-    const isReview = r && r.revisao;
+    const hasAnswer = Boolean(r && r.alternativa);
+    const isReview = Boolean(r && r.revisao);
+    const isDuvida = Boolean(r && (r.confianca === 'duvida' || r.confianca === 'chute'));
     if (hasAnswer) answeredCount++;
+
+    if (sidebarFilter === 'branco' && hasAnswer) return;
+    if (sidebarFilter === 'revisao' && !isReview) return;
+    if (sidebarFilter === 'duvida' && !isDuvida) return;
+
     let bg = 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
     if (isReview) bg = 'bg-amber-500 text-white';
     else if (hasAnswer) bg = 'bg-emerald-600 text-white';
     const ring = idx === examState.currentIndex ? 'ring-2 ring-indigo-500' : '';
-    return `<button onclick="goToQuestion(${idx})" class="h-8 rounded-lg text-xs font-bold ${bg} ${ring}">${q.numero}</button>`;
-  }).join('');
+    buttons.push(`<button onclick="goToQuestion(${idx})" class="h-8 rounded-lg text-xs font-bold ${bg} ${ring}">${q.numero}</button>`);
+  });
+
+  document.getElementById('sim-grid-questoes').innerHTML = buttons.length
+    ? buttons.join('')
+    : '<p class="col-span-full text-xs text-slate-500 py-2">Nenhuma questão neste filtro.</p>';
   document.getElementById('sim-progresso-texto').textContent = `${answeredCount}/${examState.questoes.length}`;
 }
+
+// Atalhos de teclado seguros (ignora Ctrl/Alt/Cmd)
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') {
+    closeFinishModal();
+    return;
+  }
+  if (currentView !== 'simulado' || !examState) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+  const key = e.key.toUpperCase();
+  if (['A', 'B', 'C', 'D', 'E'].includes(key)) {
+    const q = examState.questoes[examState.currentIndex];
+    if (key === 'E' && !(q.alternativa_e && q.alternativa_e.trim())) return;
+    selectAlternativa(key);
+  } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+    nextQuestion();
+  } else if (e.key === 'ArrowLeft') {
+    prevQuestion();
+  } else if (key === 'R') {
+    toggleRevisao();
+  } else if (key === 'P') {
+    toggleTimerPause();
+  }
+});
 
 function confirmFinishExam() {
   const total = examState.questoes.length;
@@ -534,7 +875,10 @@ function confirmFinishExam() {
 function closeFinishModal() { document.getElementById('modal-finish').classList.add('hidden'); }
 
 function submitExam() {
+  if (isSubmitting || !examState) return;
+  isSubmitting = true;
   closeFinishModal();
+  const notaCorte = examState.notaCorte || getNotaCorteProva(examState.titulo);
   const discMap = {};
   let totalAcertos = 0;
   const itens = examState.questoes.map(q => {
@@ -560,6 +904,8 @@ function submitExam() {
       alternativa_marcada: marcada,
       correta,
       marcada_para_revisao: Boolean(r.revisao),
+      confianca: r.confianca || null,
+      tempo_segundos: (examState.tempos && examState.tempos[q.id]) || 0,
     };
   });
 
@@ -577,12 +923,13 @@ function submitExam() {
     prova_id: examState.provaId,
     prova_titulo: examState.titulo,
     modo: examState.modo,
+    nota_corte: notaCorte,
     data_fim: new Date().toISOString(),
     tempo_gasto_segundos: examState.elapsedSec,
     total_questoes: totalQuestoes,
     total_acertos: totalAcertos,
     percentual,
-    aprovado: percentual >= 50,
+    aprovado: percentual >= notaCorte,
     breakdown_disciplinas: breakdown,
     itens,
   };
@@ -592,6 +939,7 @@ function submitExam() {
   saveTentativas(list);
   localStorage.removeItem(KEY_EXAM);
   examState = null;
+  isSubmitting = false;
   showResult(tentativa);
 }
 
@@ -606,16 +954,17 @@ function showResult(result) {
   currentResult = result;
   navigate('resultado');
 
+  const corte = result.nota_corte || getNotaCorteProva(result.prova_titulo);
   const banner = document.getElementById('res-banner');
   const badge = document.getElementById('res-status-badge');
   if (result.aprovado) {
     banner.className = 'p-5 sm:p-6 rounded-2xl border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 flex flex-wrap items-center justify-between gap-4';
     badge.className = 'px-4 py-2 rounded-xl text-sm sm:text-lg font-bold bg-emerald-600 text-white';
-    badge.textContent = 'APROVADO (≥ 50%)';
+    badge.textContent = `APROVADO (≥ ${corte}%)`;
   } else {
     banner.className = 'p-5 sm:p-6 rounded-2xl border border-rose-500/40 bg-rose-50 dark:bg-rose-950/40 flex flex-wrap items-center justify-between gap-4';
     badge.className = 'px-4 py-2 rounded-xl text-sm sm:text-lg font-bold bg-rose-600 text-white';
-    badge.textContent = 'REPROVADO (< 50%)';
+    badge.textContent = `REPROVADO (< ${corte}%)`;
   }
 
   document.getElementById('res-prova-titulo').textContent = result.prova_titulo;
@@ -642,14 +991,19 @@ function showResult(result) {
 
 function filterReview(mode) {
   currentReviewFilter = mode;
-  ['erradas', 'todas', 'revisao'].forEach(m => {
-    document.getElementById(`tab-${m}`).className = m === mode
-      ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white'
-      : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800';
+  ['erradas', 'acertadas', 'branco', 'revisao', 'todas'].forEach(m => {
+    const btn = document.getElementById(`tab-${m}`);
+    if (btn) {
+      btn.className = m === mode
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800';
+    }
   });
 
   let itens = currentResult.itens;
-  if (mode === 'erradas') itens = itens.filter(i => !i.correta);
+  if (mode === 'erradas') itens = itens.filter(i => !i.correta && i.alternativa_marcada);
+  if (mode === 'acertadas') itens = itens.filter(i => i.correta);
+  if (mode === 'branco') itens = itens.filter(i => !i.alternativa_marcada);
   if (mode === 'revisao') itens = itens.filter(i => i.marcada_para_revisao);
 
   const comments = getCommentsMap();
@@ -669,7 +1023,9 @@ function filterReview(mode) {
             <span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-xs font-bold">Q${item.numero}</span>
             <span class="text-xs text-slate-500 dark:text-slate-400">${escapeHtml(item.disciplina)}</span>
           </div>
-          <div class="flex items-center gap-1.5 text-xs font-semibold">
+          <div class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+            ${item.tempo_segundos ? `<span class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">⏱️ ${formatTime(item.tempo_segundos)}</span>` : ''}
+            ${item.confianca ? `<span class="px-2 py-1 rounded ${item.confianca === 'certeza' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : item.confianca === 'duvida' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300'}">${item.confianca === 'certeza' ? '✓ Certeza' : item.confianca === 'duvida' ? '? Dúvida' : '🎲 Chute'}</span>` : ''}
             <span class="px-2 py-1 rounded ${item.correta ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'}">
               Marcada: ${item.alternativa_marcada || 'Branco'}
             </span>

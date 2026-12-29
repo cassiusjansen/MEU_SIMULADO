@@ -89,7 +89,13 @@
 
       <!-- Treino Rápido -->
       <div class="p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <h2 class="text-base font-semibold">Treino Rápido</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-semibold">Treino Rápido</h2>
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" id="toggle-modo-estudo" class="w-4 h-4 rounded accent-indigo-600" />
+            <span>Modo Estudo (ver gabarito e comentário na hora)</span>
+          </label>
+        </div>
         <div class="flex flex-col sm:flex-row gap-2.5">
           <select id="select-disciplina-treino" class="flex-1 px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm">
             <option value="TODAS">Todas as disciplinas</option>
@@ -112,19 +118,40 @@
           <div id="lista-provas" class="space-y-3"></div>
         </div>
 
-        <div class="space-y-3">
-          <h2 class="text-lg font-semibold">Desempenho por Disciplina</h2>
-          <div id="grafico-disciplinas" class="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"></div>
+        <div class="space-y-4">
+          <div id="box-foco-semana" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
+            <h2 class="text-sm font-bold text-amber-700 dark:text-amber-300">🎯 Foco da Semana (Menor Desempenho)</h2>
+            <div id="foco-semana-lista" class="space-y-2"></div>
+          </div>
+
+          <div class="space-y-3">
+            <h2 class="text-lg font-semibold">Evolução das Notas</h2>
+            <div id="grafico-evolucao" class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"></div>
+          </div>
+
+          <div class="space-y-3">
+            <h2 class="text-lg font-semibold">Desempenho por Disciplina</h2>
+            <div id="grafico-disciplinas" class="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"></div>
+          </div>
         </div>
       </div>
 
       <!-- Histórico -->
       <div class="space-y-3">
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-lg font-semibold">Histórico de Tentativas</h2>
-          <button onclick="clearHistorico()" class="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 text-xs font-semibold">
-            Limpar Histórico
-          </button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="exportBackup()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+              ⬇ Backup
+            </button>
+            <button onclick="document.getElementById('input-import-backup').click()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+              ⬆ Restaurar
+            </button>
+            <input type="file" id="input-import-backup" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+            <button onclick="clearHistorico()" class="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 text-xs font-semibold">
+              Limpar Histórico
+            </button>
+          </div>
         </div>
         <div id="lista-historico" class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden"></div>
       </div>
@@ -138,10 +165,17 @@
           <h2 id="sim-titulo" class="text-sm sm:text-lg font-bold truncate"></h2>
         </div>
 
-        <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-          <div class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-base font-bold" id="sim-timer">05:00:00</div>
-          <button id="btn-pause-timer" onclick="toggleTimerPause()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-medium">Pausar</button>
-          <button onclick="confirmFinishExam()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-semibold">Finalizar</button>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+          <div class="flex items-center gap-1.5">
+            <div class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-base font-bold" id="sim-timer">05:00:00</div>
+            <button id="btn-zen-timer" onclick="toggleZenTimer()" title="Ocultar/mostrar cronômetro" class="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium">👁️</button>
+            <button id="btn-pause-timer" onclick="toggleTimerPause()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-medium">Pausar</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="changeFontSize(-1)" title="Diminuir fonte" class="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold">A-</button>
+            <button onclick="changeFontSize(1)" title="Aumentar fonte" class="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold">A+</button>
+            <button onclick="confirmFinishExam()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">Finalizar</button>
+          </div>
         </div>
       </div>
 
@@ -160,6 +194,13 @@
 
             <div id="q-enunciado" class="question-text text-sm sm:text-base text-slate-800 dark:text-slate-100 mb-5"></div>
             <div id="q-alternativas" class="space-y-2.5"></div>
+            <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
+              <span class="text-slate-500 dark:text-slate-400 font-medium">Confiança:</span>
+              <button id="conf-certeza" onclick="setConfianca('certeza')" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">✓ Certeza</button>
+              <button id="conf-duvida" onclick="setConfianca('duvida')" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">? Dúvida</button>
+              <button id="conf-chute" onclick="setConfianca('chute')" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">🎲 Chute</button>
+            </div>
+            <div id="q-estudo-feedback" class="hidden mt-4 p-4 rounded-xl border text-sm space-y-1.5"></div>
           </div>
 
           <div class="pt-5 mt-5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
@@ -168,10 +209,16 @@
           </div>
         </div>
 
-        <aside class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit">
-          <div class="flex items-center justify-between mb-3">
+        <aside class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit space-y-3">
+          <div class="flex items-center justify-between">
             <h3 class="font-semibold text-sm">Questões</h3>
             <span id="sim-progresso-texto" class="text-xs text-slate-500 dark:text-slate-400">0/0</span>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button id="sf-todas" onclick="setSidebarFilter('todas')" class="px-2 py-1 rounded text-[11px] font-semibold bg-indigo-600 text-white">Todas</button>
+            <button id="sf-branco" onclick="setSidebarFilter('branco')" class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-800">Em branco</button>
+            <button id="sf-revisao" onclick="setSidebarFilter('revisao')" class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-800">Revisão</button>
+            <button id="sf-duvida" onclick="setSidebarFilter('duvida')" class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-800">Dúvida</button>
           </div>
           <div id="sim-grid-questoes" class="grid grid-cols-6 sm:grid-cols-10 lg:grid-cols-5 gap-1.5 max-h-[300px] lg:max-h-[420px] overflow-y-auto"></div>
         </aside>
@@ -199,10 +246,12 @@
       <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-lg font-semibold">Revisão das Questões</h3>
-          <div class="flex gap-1.5">
+          <div class="flex flex-wrap gap-1.5">
             <button id="tab-erradas" onclick="filterReview('erradas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white">Erradas</button>
-            <button id="tab-todas" onclick="filterReview('todas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Todas</button>
+            <button id="tab-acertadas" onclick="filterReview('acertadas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Acertadas</button>
+            <button id="tab-branco" onclick="filterReview('branco')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Em branco</button>
             <button id="tab-revisao" onclick="filterReview('revisao')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Revisão</button>
+            <button id="tab-todas" onclick="filterReview('todas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Todas</button>
           </div>
         </div>
         <div id="res-lista-questoes" class="space-y-4"></div>
@@ -273,7 +322,7 @@
       <p id="modal-finish-text" class="text-sm text-slate-600 dark:text-slate-300"></p>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeFinishModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Continuar</button>
-        <button onclick="submitExam()" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Ver Nota</button>
+        <button id="btn-confirm-finish" onclick="submitExam()" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Ver Nota</button>
       </div>
     </div>
   </div>
