@@ -42,9 +42,6 @@
         <button onclick="navigate('dashboard')" class="px-2.5 py-2 rounded-lg text-xs sm:text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">
           Início
         </button>
-        <button onclick="navigate('gerenciar')" class="px-2.5 py-2 rounded-lg text-xs sm:text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-          Importar
-        </button>
         <button onclick="toggleTheme()" title="Alternar tema" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm">
           ☀️/🌙
         </button>
@@ -208,12 +205,52 @@
       </div>
     </section>
 
-    <!-- VIEW 4: IMPORTAR JSON -->
+    <!-- VIEW 4: IMPORTAR JSON (PREMIUM) -->
     <section id="view-gerenciar" class="hidden space-y-6">
-      <div class="p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 max-w-2xl">
-        <h2 class="text-lg font-semibold">Importar Nova Prova via JSON (Offline)</h2>
+      <!-- Paywall Premium (exibido quando não está ativado) -->
+      <div id="premium-paywall" class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-amber-500/40 shadow-sm space-y-5 max-w-2xl">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300 mb-2">🔒 RECURSO PRO</span>
+            <h2 class="text-xl font-bold">Importar Provas Personalizadas (JSON)</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Desbloqueie o <strong>Meu Simulado Pro</strong> para importar quantas provas quiser (OAB, TJSP, VUNESP, FCC, CESPE e outros concursos) diretamente no seu aparelho, além de acesso a futuras novidades Pro.
+            </p>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Acesso vitalício no aparelho</p>
+            <p id="premium-preco-label" class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">R$ 19,90 (pagamento único)</p>
+          </div>
+          <button onclick="openCheckoutMercadoPago()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow transition">
+            Desbloquear via Mercado Pago
+          </button>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+          <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Já realizou o pagamento? Ative com o mesmo e-mail usado no Mercado Pago:</p>
+          <form onsubmit="handleActivatePremium(event)" class="flex flex-col sm:flex-row gap-2">
+            <input type="email" id="input-premium-email" placeholder="seu-email@exemplo.com" required class="flex-1 px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
+            <button type="submit" id="btn-ativar-pro" class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+              Ativar Pro
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Conteúdo desbloqueado (exibido apenas para usuários Pro) -->
+      <div id="premium-unlocked" class="hidden p-6 rounded-xl bg-white dark:bg-slate-900 border border-emerald-500/40 space-y-4 max-w-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 mb-1">✓ PLANO PRO ATIVO</span>
+            <h2 class="text-lg font-semibold">Importar Nova Prova via JSON (Offline)</h2>
+          </div>
+          <span id="premium-user-email" class="text-xs text-slate-500 dark:text-slate-400"></span>
+        </div>
         <p class="text-sm text-slate-500 dark:text-slate-400">
-          Selecione um arquivo <code>.json</code> no seu iPhone ou computador. Ele ficará salvo localmente neste navegador/aparelho.
+          Selecione um arquivo <code>.json</code> no seu iPhone ou computador. Ele ficará salvo localmente neste aparelho.
         </p>
         <form onsubmit="handleImportJson(event)" class="space-y-3">
           <input type="file" id="file-json" accept=".json,application/json" required class="block w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-900/50 dark:file:text-indigo-300" />
@@ -237,6 +274,7 @@
     </div>
   </div>
 
+  <script src="./config_premium.js"></script>
   <script src="./provas_data.js"></script>
   <script src="./app.js"></script>
   <script>

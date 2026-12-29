@@ -1,8 +1,9 @@
-const CACHE_NAME = 'meu-simulado-pwa-v2';
+const CACHE_NAME = 'meu-simulado-pwa-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
   './app.js',
+  './config_premium.js',
   './provas_data.js',
   './manifest.json',
   './icon-192.png',

@@ -3,6 +3,7 @@ const KEY_THEME = 'ms_pwa_theme_v1';
 const KEY_CUSTOM_PROVAS = 'ms_pwa_custom_provas_v1';
 const KEY_TENTATIVAS = 'ms_pwa_tentativas_v1';
 const KEY_COMMENTS = 'ms_pwa_comments_v1';
+const KEY_PREMIUM = 'ms_pwa_premium_v1';
 
 let currentView = 'dashboard';
 let examState = null;
@@ -98,6 +99,7 @@ function navigate(view) {
     timerInterval = null;
   }
   if (view === 'dashboard') loadDashboard();
+  if (view === 'gerenciar') renderPremiumGate();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
@@ -629,10 +631,101 @@ function saveReviewComment(questaoId) {
   showToast('Comentário salvo no aparelho!', 'success');
 }
 
+// --- Sistema Premium (Mercado Pago + Supabase) ---
+
+function getPremiumState() {
+  try { return JSON.parse(localStorage.getItem(KEY_PREMIUM) || 'null'); } catch { return null; }
+}
+
+function isPro() {
+  const st = getPremiumState();
+  return Boolean(st && st.ativo && st.plano === 'pro');
+}
+
+function renderPremiumGate() {
+  const cfg = window.PREMIUM_CONFIG || {};
+  const precoEl = document.getElementById('premium-preco-label');
+  if (precoEl && cfg.PRECO_EXIBICAO) precoEl.textContent = cfg.PRECO_EXIBICAO;
+
+  const active = isPro();
+  const paywall = document.getElementById('premium-paywall');
+  const unlocked = document.getElementById('premium-unlocked');
+  const badge = document.getElementById('nav-pro-badge');
+
+  if (paywall) paywall.classList.toggle('hidden', active);
+  if (unlocked) unlocked.classList.toggle('hidden', !active);
+  if (badge) {
+    badge.textContent = active ? 'PRO ✓' : 'PRO';
+    badge.className = active
+      ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-300'
+      : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300';
+  }
+  if (active) {
+    const st = getPremiumState();
+    const emailEl = document.getElementById('premium-user-email');
+    if (emailEl && st?.email) emailEl.textContent = st.email;
+  }
+}
+
+function openCheckoutMercadoPago() {
+  const url = (window.PREMIUM_CONFIG && window.PREMIUM_CONFIG.MERCADO_PAGO_CHECKOUT_URL || '').trim();
+  if (!url) {
+    return showToast('Link do Mercado Pago ainda não configurado em config_premium.js.', 'info');
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+async function handleActivatePremium(e) {
+  e.preventDefault();
+  const email = document.getElementById('input-premium-email').value.trim().toLowerCase();
+  if (!email) return;
+
+  const cfg = window.PREMIUM_CONFIG || {};
+  if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+    return showToast('Configure SUPABASE_URL e SUPABASE_ANON_KEY em config_premium.js.', 'error');
+  }
+
+  const btn = document.getElementById('btn-ativar-pro');
+  btn.disabled = true;
+  btn.textContent = 'Verificando...';
+
+  try {
+    const res = await fetch(`${cfg.SUPABASE_URL}/rest/v1/rpc/verificar_licenca`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${cfg.SUPABASE_ANON_KEY}`,
+      },
+      body: JSON.stringify({ p_email: email }),
+    });
+    if (!res.ok) throw new Error('Falha na consulta');
+    const data = await res.json();
+    if (data && data.ativo) {
+      localStorage.setItem(KEY_PREMIUM, JSON.stringify({
+        ativo: true,
+        plano: data.plano || 'pro',
+        email: data.email || email,
+        verificado_em: new Date().toISOString(),
+      }));
+      showToast('Plano Pro ativado com sucesso!', 'success');
+      renderPremiumGate();
+    } else {
+      showToast('Nenhuma licença ativa encontrada para este e-mail. Aguarde alguns segundos após o pagamento e tente novamente.', 'error');
+    }
+  } catch {
+    showToast('Sem conexão para validar a licença. Conecte-se à internet para ativar.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Ativar Pro';
+  }
+}
+
 // --- Importar JSON no PWA ---
 
 function handleImportJson(e) {
   e.preventDefault();
+  if (!isPro()) return showToast('Recurso exclusivo do Plano Pro.', 'error');
   const input = document.getElementById('file-json');
   if (!input.files.length) return;
   const reader = new FileReader();
@@ -679,4 +772,5 @@ function handleImportJson(e) {
 }
 
 initTheme();
+renderPremiumGate();
 loadDashboard();
