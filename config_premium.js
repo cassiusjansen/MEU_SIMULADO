@@ -1,7 +1,7 @@
-// Preencha estes 3 campos após seguir o guia em premium_backend/README_PREMIUM.md
+// Configuração pública do Plano Pro (chaves secretas ficam apenas no Cloudflare Worker)
 window.PREMIUM_CONFIG = {
-  SUPABASE_URL: '',                // ex: 'https://xxxx.supabase.co'
-  SUPABASE_ANON_KEY: '',           // chave anon public do Supabase
-  MERCADO_PAGO_CHECKOUT_URL: '',   // link de pagamento do Mercado Pago (ex: 'https://mpago.la/...')
+  SUPABASE_URL: 'https://tagldhguhiwtkxjzbcfk.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_YXdQg-WjbdIUsqN8NjAUwA__wjg-rp6',
+  MERCADO_PAGO_CHECKOUT_URL: 'https://mpago.la/1TTceMj',
   PRECO_EXIBICAO: 'R$ 19,90 (pagamento único)',
 };
