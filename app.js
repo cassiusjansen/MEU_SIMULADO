@@ -5,6 +5,19 @@ const KEY_TENTATIVAS = 'ms_pwa_tentativas_v1';
 const KEY_COMMENTS = 'ms_pwa_comments_v1';
 const KEY_PREMIUM = 'ms_pwa_premium_v1';
 const KEY_FONT_SIZE = 'ms_pwa_font_size_v1';
+const KEY_SERIF = 'ms_pwa_serif_v1';
+
+const SVG_ICONS = {
+  eye: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>',
+  flag: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>',
+  focus: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>',
+  unfocus: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></svg>',
+  check: '<svg class="w-4 h-4 shrink-0 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+  x: '<svg class="w-4 h-4 shrink-0 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></svg>',
+  info: '<svg class="w-4 h-4 shrink-0 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg>',
+  clock: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+};
 
 let currentView = 'dashboard';
 let examState = null;
@@ -13,8 +26,10 @@ let lastTickAt = null;
 let toastTimer = null;
 let isSubmitting = false;
 let zenTimer = false;
+let focusMode = false;
 let sidebarFilter = 'todas';
 let fontSizePx = Number(localStorage.getItem(KEY_FONT_SIZE) || 16);
+let useSerif = localStorage.getItem(KEY_SERIF) === '1';
 let currentResult = null;
 let currentReviewFilter = 'erradas';
 let selectedCategoriaFilter = 'TODAS';
@@ -39,13 +54,30 @@ function setCategoriaFilter(cat) {
   renderProvasAgrupadas(getAllProvas());
 }
 
+function getCategoriaAccent(cat) {
+  if (cat === 'OAB') return { badge: 'bg-indigo-500/15 text-indigo-500 border-indigo-500/30', border: 'border-t-2 border-t-indigo-500/70' };
+  if (cat === 'TJSP') return { badge: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30', border: 'border-t-2 border-t-amber-500/70' };
+  return { badge: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-500/30', border: 'border-t-2 border-t-cyan-500/70' };
+}
+
+function getLastScoreByProva() {
+  const map = {};
+  for (const t of getTentativas()) {
+    if (t.prova_id && map[t.prova_id] === undefined) {
+      map[t.prova_id] = { pct: t.percentual, aprovado: t.aprovado };
+    }
+  }
+  return map;
+}
+
 function renderProvasAgrupadas(provas) {
   const listaProvas = document.getElementById('lista-provas');
   if (!provas.length) {
-    listaProvas.innerHTML = '<div class="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-500">Nenhuma prova cadastrada.</div>';
+    listaProvas.innerHTML = '<div class="p-8 rounded-xl app-card text-center space-y-2"><p class="text-sm app-muted">Nenhuma prova cadastrada ainda.</p></div>';
     return;
   }
 
+  const lastScores = getLastScoreByProva();
   const groups = {};
   provas.forEach(p => {
     const cat = getCategoriaProva(p);
@@ -60,11 +92,11 @@ function renderProvasAgrupadas(provas) {
 
   const pillsHtml = categorias.length > 1 ? `
     <div class="flex flex-wrap gap-2 mb-3">
-      <button onclick="setCategoriaFilter('TODAS')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${selectedCategoriaFilter === 'TODAS' ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
+      <button onclick="setCategoriaFilter('TODAS')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${selectedCategoriaFilter === 'TODAS' ? 'bg-indigo-600 text-white' : 'app-elevated app-muted hover:opacity-80'}">
         Todas (${provas.length})
       </button>
       ${categorias.map(cat => `
-        <button onclick="setCategoriaFilter('${escapeHtml(cat)}')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${selectedCategoriaFilter === cat ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">
+        <button onclick="setCategoriaFilter('${escapeHtml(cat)}')" class="px-3 py-1.5 rounded-full text-xs font-semibold transition ${selectedCategoriaFilter === cat ? 'bg-indigo-600 text-white' : 'app-elevated app-muted hover:opacity-80'}">
           ${escapeHtml(cat)} (${groups[cat].length})
         </button>
       `).join('')}
@@ -74,32 +106,40 @@ function renderProvasAgrupadas(provas) {
   const visibleCats = selectedCategoriaFilter === 'TODAS' ? categorias : [selectedCategoriaFilter];
 
   const sectionsHtml = visibleCats.map(cat => {
+    const accent = getCategoriaAccent(cat);
     const items = groups[cat].slice().sort((a, b) =>
       a.titulo.localeCompare(b.titulo, 'pt-BR', { numeric: true, sensitivity: 'base' })
     );
     return `
-      <details open class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden mb-4">
-        <summary class="px-4 py-3 bg-slate-100/80 dark:bg-slate-800/60 cursor-pointer flex items-center justify-between select-none">
-          <span class="font-bold text-sm sm:text-base">${escapeHtml(getCategoriaLabel(cat))}</span>
-          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">${items.length} ${items.length === 1 ? 'prova' : 'provas'}</span>
+      <details open class="rounded-xl app-card overflow-hidden">
+        <summary class="px-4 py-3 app-elevated cursor-pointer flex items-center justify-between select-none border-0 border-b app-border">
+          <span class="font-bold text-sm sm:text-base tracking-tight">${escapeHtml(getCategoriaLabel(cat))}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${accent.badge} tabular-nums">${items.length} ${items.length === 1 ? 'prova' : 'provas'}</span>
         </summary>
-        <div class="divide-y divide-slate-200 dark:divide-slate-800">
-          ${items.map(p => `
-            <div class="p-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
-                  <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">${escapeHtml(p.banca)}</span>
-                  <span>${p.ano}</span>
-                  <span>•</span>
-                  <span>${p.questoes.length} questões</span>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 p-4">
+          ${items.map(p => {
+            const last = lastScores[p.id];
+            const durH = Math.round(((p.duracao_minutos || 300) / 60) * 10) / 10;
+            return `
+              <div class="p-4 rounded-xl app-card ${accent.border} flex flex-col justify-between gap-3 transition hover:border-indigo-500/40">
+                <div class="space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded-md font-semibold border ${accent.badge}">${escapeHtml(p.banca)}</span>
+                      <span class="app-muted tabular-nums">${p.ano} • ${p.questoes.length}q • ${durH}h</span>
+                    </div>
+                    ${last ? `<span class="px-2 py-0.5 rounded-full font-semibold tabular-nums border ${last.aprovado ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' : 'bg-rose-500/15 text-rose-500 border-rose-500/30'}">Última: ${last.pct}%</span>` : ''}
+                  </div>
+                  <h3 class="font-semibold text-sm sm:text-base leading-snug">${escapeHtml(p.titulo)}</h3>
                 </div>
-                <h3 class="font-semibold text-sm sm:text-base">${escapeHtml(p.titulo)}</h3>
+                <div class="pt-1 mt-auto">
+                  <button onclick="startProva(${p.id})" class="w-full px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition active:scale-[0.99]">
+                    Iniciar Prova
+                  </button>
+                </div>
               </div>
-              <button onclick="startProva(${p.id})" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold">
-                Iniciar
-              </button>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       </details>
     `;
@@ -151,26 +191,81 @@ function saveTentativas(list) {
   localStorage.setItem(KEY_TENTATIVAS, JSON.stringify(list));
 }
 
-// --- Tema & Utilitários ---
+// --- Tema (Dark / Light / Sépia) & Utilitários ---
 
 function initTheme() {
   const saved = localStorage.getItem(KEY_THEME) || 'dark';
-  document.documentElement.classList.toggle('dark', saved === 'dark');
+  setTheme(saved, false);
+}
+
+function setTheme(theme, persist = true) {
+  const valid = ['dark', 'light', 'sepia'].includes(theme) ? theme : 'dark';
+  document.documentElement.classList.remove('dark', 'sepia');
+  if (valid === 'dark') document.documentElement.classList.add('dark');
+  if (valid === 'sepia') document.documentElement.classList.add('sepia');
+  if (persist) localStorage.setItem(KEY_THEME, valid);
+
+  ['dark', 'light', 'sepia'].forEach(t => {
+    const btn = document.getElementById(`theme-btn-${t}`);
+    if (btn) {
+      btn.className = t === valid
+        ? 'p-1.5 rounded-md bg-indigo-600 text-white transition'
+        : 'p-1.5 rounded-md app-muted hover:opacity-80 transition';
+    }
+  });
+
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', valid === 'dark' ? '#0B0F17' : valid === 'sepia' ? '#FAF8F4' : '#F8FAFC');
 }
 
 function toggleTheme() {
-  const isDark = document.documentElement.classList.toggle('dark');
-  localStorage.setItem(KEY_THEME, isDark ? 'dark' : 'light');
+  const order = ['dark', 'light', 'sepia'];
+  const cur = localStorage.getItem(KEY_THEME) || 'dark';
+  setTheme(order[(order.indexOf(cur) + 1) % order.length]);
+}
+
+function showConfirmModal({ title = 'Confirmar', message = '', confirmText = 'Confirmar', danger = false }) {
+  return new Promise(resolve => {
+    const modal = document.getElementById('modal-confirm');
+    document.getElementById('modal-confirm-title').textContent = title;
+    document.getElementById('modal-confirm-msg').textContent = message;
+    const okBtn = document.getElementById('modal-confirm-ok');
+    const cancelBtn = document.getElementById('modal-confirm-cancel');
+    okBtn.textContent = confirmText;
+    okBtn.className = danger
+      ? 'px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition'
+      : 'px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition';
+
+    const cleanup = (val) => {
+      modal.classList.add('hidden');
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      document.removeEventListener('keydown', onEsc);
+      resolve(val);
+    };
+    const onEsc = (e) => { if (e.key === 'Escape') cleanup(false); };
+    okBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+    document.addEventListener('keydown', onEsc);
+    modal.classList.remove('hidden');
+  });
 }
 
 function showToast(message, type = 'info') {
   const el = document.getElementById('toast');
   if (toastTimer) clearTimeout(toastTimer);
-  el.textContent = message;
-  el.className = 'fixed bottom-5 right-5 left-5 sm:left-auto z-50 sm:max-w-sm px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-center sm:text-left ';
-  el.className += type === 'error' ? 'bg-rose-600 text-white' : type === 'success' ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white';
+  const icon = type === 'error' ? SVG_ICONS.x : type === 'success' ? SVG_ICONS.check : SVG_ICONS.info;
+  const barCls = type === 'error' ? 'bg-rose-500' : type === 'success' ? 'bg-emerald-500' : 'bg-indigo-500';
+  el.innerHTML = `
+    <div class="flex items-center gap-2.5 px-4 py-3 text-sm font-medium">
+      ${icon}
+      <span class="flex-1">${escapeHtml(message)}</span>
+      <button onclick="document.getElementById('toast').classList.add('hidden')" class="app-muted hover:opacity-80 text-xs px-1">✕</button>
+    </div>
+    <div class="h-0.5 w-full ${barCls} opacity-70"></div>
+  `;
   el.classList.remove('hidden');
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
 }
 
 function formatTime(totalSeconds) {
@@ -199,8 +294,36 @@ function changeFontSize(delta) {
 function applyFontSize() {
   const en = document.getElementById('q-enunciado');
   const alts = document.getElementById('q-alternativas');
-  if (en) en.style.fontSize = `${fontSizePx}px`;
+  if (en) {
+    en.style.fontSize = `${fontSizePx}px`;
+    en.classList.toggle('font-serif-reading', useSerif);
+  }
   if (alts) alts.style.fontSize = `${Math.max(13, fontSizePx - 1)}px`;
+  const btnSerif = document.getElementById('btn-toggle-serif');
+  if (btnSerif) {
+    btnSerif.className = useSerif
+      ? 'px-2 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-500 border border-indigo-500/30 text-xs font-serif-reading font-bold transition'
+      : 'px-2 py-1.5 rounded-lg app-elevated text-xs font-semibold hover:opacity-80 transition';
+  }
+}
+
+function toggleSerifFont() {
+  useSerif = !useSerif;
+  localStorage.setItem(KEY_SERIF, useSerif ? '1' : '0');
+  applyFontSize();
+}
+
+function toggleFocusMode() {
+  focusMode = !focusMode;
+  const sidebar = document.getElementById('sim-sidebar');
+  const mainCol = document.getElementById('sim-main-col');
+  const btn = document.getElementById('btn-toggle-focus');
+  if (sidebar) sidebar.classList.toggle('lg:hidden', focusMode);
+  if (mainCol) {
+    mainCol.classList.toggle('lg:col-span-4', focusMode);
+    mainCol.classList.toggle('lg:col-span-3', !focusMode);
+  }
+  if (btn) btn.innerHTML = focusMode ? SVG_ICONS.unfocus : SVG_ICONS.focus;
 }
 
 function toggleZenTimer() {
@@ -208,7 +331,7 @@ function toggleZenTimer() {
   const el = document.getElementById('sim-timer');
   if (el) el.classList.toggle('hidden', zenTimer);
   const btn = document.getElementById('btn-zen-timer');
-  if (btn) btn.textContent = zenTimer ? '🙈' : '👁️';
+  if (btn) btn.innerHTML = zenTimer ? SVG_ICONS.eyeOff : SVG_ICONS.eye;
 }
 
 function setSidebarFilter(mode) {
@@ -217,8 +340,8 @@ function setSidebarFilter(mode) {
     const btn = document.getElementById(`sf-${m}`);
     if (btn) {
       btn.className = m === mode
-        ? 'px-2 py-1 rounded text-[11px] font-semibold bg-indigo-600 text-white'
-        : 'px-2 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-800';
+        ? 'px-2 py-1 rounded-md text-[11px] font-semibold bg-indigo-600 text-white transition'
+        : 'px-2 py-1 rounded-md text-[11px] font-semibold app-elevated app-muted hover:opacity-80 transition';
     }
   });
   renderSidebarGrid();
@@ -231,6 +354,8 @@ function navigate(view) {
   ['dashboard', 'simulado', 'resultado', 'gerenciar'].forEach(v => {
     document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
   });
+  const progWrap = document.getElementById('sim-progress-wrap');
+  if (progWrap) progWrap.classList.toggle('hidden', view !== 'simulado');
   if (view !== 'simulado' && timerInterval) {
     clearInterval(timerInterval);
     timerInterval = null;
@@ -263,8 +388,8 @@ function loadDashboard() {
 
   document.getElementById('stat-total-tentativas').textContent = tentativas.length;
   const mediaPct = tentativas.length
-    ? (tentativas.reduce((acc, t) => acc + t.percentual, 0) / tentativas.length).toFixed(1)
-    : '0';
+    ? (tentativas.reduce((acc, t) => acc + t.percentual, 0) / tentativas.length).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    : '0,0';
   document.getElementById('stat-media-acertos').textContent = `${mediaPct}%`;
   document.getElementById('stat-total-erros').textContent = wrongIds.length;
 
@@ -388,8 +513,14 @@ function startTreinoRapidoDisciplina(disc) {
   startTreinoDisciplina();
 }
 
-function deleteTentativa(id) {
-  if (!confirm('Excluir esta tentativa do histórico?')) return;
+async function deleteTentativa(id) {
+  const ok = await showConfirmModal({
+    title: 'Excluir tentativa?',
+    message: 'Esta tentativa será removida permanentemente do seu histórico.',
+    confirmText: 'Excluir',
+    danger: true,
+  });
+  if (!ok) return;
   const list = getTentativas().filter(t => t.id !== id);
   saveTentativas(list);
   showToast('Tentativa excluída.');
@@ -609,6 +740,10 @@ function enterSimuladoView() {
   document.getElementById('sim-titulo').textContent = examState.titulo;
   const baseModo = examState.modo === 'prova_completa' ? 'Prova Completa' : examState.modo === 'refazer_erros' ? 'Refazer Erros' : 'Treino';
   document.getElementById('sim-modo-badge').textContent = examState.modoEstudo ? `${baseModo} • Modo Estudo` : baseModo;
+  const btnZen = document.getElementById('btn-zen-timer');
+  if (btnZen) btnZen.innerHTML = zenTimer ? SVG_ICONS.eyeOff : SVG_ICONS.eye;
+  const btnFocus = document.getElementById('btn-toggle-focus');
+  if (btnFocus) btnFocus.innerHTML = focusMode ? SVG_ICONS.unfocus : SVG_ICONS.focus;
   setSidebarFilter('todas');
   renderCurrentQuestion();
   applyFontSize();
@@ -645,7 +780,15 @@ function startTimer() {
 function updateTimerDisplay() {
   const el = document.getElementById('sim-timer');
   el.textContent = formatTime(examState.remainingSec);
-  el.classList.toggle('text-rose-500', examState.remainingSec <= 600);
+  let cls = 'px-3 py-1.5 rounded-lg font-mono text-sm sm:text-base font-bold tabular-nums transition-colors border ';
+  if (examState.remainingSec <= 600) {
+    cls += 'bg-rose-500/15 text-rose-500 border-rose-500/30';
+  } else if (examState.remainingSec <= 1800) {
+    cls += 'bg-amber-500/15 text-amber-500 border-amber-500/30';
+  } else {
+    cls += 'app-elevated';
+  }
+  el.className = cls + (zenTimer ? ' hidden' : '');
   document.getElementById('btn-pause-timer').textContent = examState.paused ? 'Retomar' : 'Pausar';
 }
 
@@ -663,13 +806,16 @@ function renderCurrentQuestion() {
 
   document.getElementById('q-numero-badge').textContent = `Questão ${q.numero}`;
   document.getElementById('q-disciplina-badge').textContent = q.disciplina;
-  document.getElementById('q-enunciado').textContent = q.enunciado;
+  const paragrafos = String(q.enunciado || '').split(/\n+/).map(p => p.trim()).filter(Boolean);
+  document.getElementById('q-enunciado').innerHTML = paragrafos.length > 1
+    ? paragrafos.map(p => `<p>${escapeHtml(p)}</p>`).join('')
+    : `<p>${escapeHtml(q.enunciado || '')}</p>`;
 
   const btnRev = document.getElementById('btn-marcar-revisao');
   btnRev.className = resp.revisao
-    ? 'px-3 py-1.5 rounded-lg border text-xs font-semibold bg-amber-500/20 border-amber-500 text-amber-600 dark:text-amber-300'
-    : 'px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold';
-  btnRev.textContent = resp.revisao ? '🚩 Em revisão' : '🚩 Revisão';
+    ? 'px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300 transition'
+    : 'px-3 py-1.5 rounded-lg border app-border text-xs font-semibold inline-flex items-center gap-1.5 app-muted hover:opacity-80 transition';
+  btnRev.innerHTML = `${SVG_ICONS.flag}<span>${resp.revisao ? 'Em revisão' : 'Revisão'}</span>`;
 
   const alts = [
     { key: 'A', text: q.alternativa_a },
@@ -684,15 +830,15 @@ function renderCurrentQuestion() {
   document.getElementById('q-alternativas').innerHTML = alts.map(a => {
     const selected = resp.alternativa === a.key;
     const isRiscada = riscadas.includes(a.key);
-    let cls = 'border-slate-200 dark:border-slate-800';
+    let cls = 'alt-option';
     if (showFeedback) {
       if (q.gabarito === a.key || q.gabarito === '*') {
-        cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 ring-1 ring-emerald-500';
+        cls = 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500';
       } else if (selected) {
-        cls = 'border-rose-500 bg-rose-50 dark:bg-rose-950/50 ring-1 ring-rose-500';
+        cls = 'border-rose-500 bg-rose-500/10 ring-1 ring-rose-500';
       }
     } else if (selected) {
-      cls = 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/60 ring-1 ring-indigo-500';
+      cls = 'border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500';
     }
 
     return `
@@ -703,7 +849,7 @@ function renderCurrentQuestion() {
         ontouchend="cancelLongPressRiscar()"
         ontouchmove="cancelLongPressRiscar()"
         title="Clique para marcar • Botão direito (ou segurar) para riscar"
-        class="w-full text-left p-3.5 sm:p-4 rounded-xl border ${cls} flex items-start gap-3 transition select-none ${isRiscada ? 'opacity-45 line-through' : ''}">
+        class="w-full text-left p-3.5 sm:p-4 rounded-xl border ${cls} flex items-start gap-3 transition active:scale-[0.99] select-none ${isRiscada ? 'opacity-45 line-through' : ''}">
         <span class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center text-sm font-bold ${selected ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${a.key}</span>
         <span class="leading-relaxed">${escapeHtml(a.text)}</span>
       </button>
@@ -835,17 +981,19 @@ function renderSidebarGrid() {
     if (sidebarFilter === 'revisao' && !isReview) return;
     if (sidebarFilter === 'duvida' && !isDuvida) return;
 
-    let bg = 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
-    if (isReview) bg = 'bg-amber-500 text-white';
-    else if (hasAnswer) bg = 'bg-emerald-600 text-white';
-    const ring = idx === examState.currentIndex ? 'ring-2 ring-indigo-500' : '';
-    buttons.push(`<button onclick="goToQuestion(${idx})" class="h-8 rounded-lg text-xs font-bold ${bg} ${ring}">${q.numero}</button>`);
+    const baseCls = hasAnswer ? 'grid-answered' : 'app-elevated app-muted';
+    const ring = idx === examState.currentIndex ? 'ring-2 ring-indigo-500 font-extrabold' : '';
+    const dot = isReview ? '<span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900"></span>' : '';
+    buttons.push(`<button onclick="goToQuestion(${idx})" class="relative h-8 rounded-lg text-xs font-semibold tabular-nums transition ${baseCls} ${ring}">${q.numero}${dot}</button>`);
   });
 
   document.getElementById('sim-grid-questoes').innerHTML = buttons.length
     ? buttons.join('')
-    : '<p class="col-span-full text-xs text-slate-500 py-2">Nenhuma questão neste filtro.</p>';
+    : '<p class="col-span-full text-xs app-muted py-2">Nenhuma questão neste filtro.</p>';
   document.getElementById('sim-progresso-texto').textContent = `${answeredCount}/${examState.questoes.length}`;
+  const pct = examState.questoes.length ? Math.round((answeredCount / examState.questoes.length) * 100) : 0;
+  const bar = document.getElementById('sim-progress-bar');
+  if (bar) bar.style.width = `${pct}%`;
 }
 
 // Atalhos de teclado seguros (ignora Ctrl/Alt/Cmd)
@@ -1073,22 +1221,33 @@ function filterReview(mode) {
             </span>
           </div>
         </div>
-        <p class="question-text text-sm">${escapeHtml(item.enunciado)}</p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <p class="question-text text-sm leading-relaxed">${escapeHtml(item.enunciado)}</p>
+        <div class="space-y-2 text-xs sm:text-sm">
           ${letters.map(l => {
             const txt = item['alternativa_' + l.toLowerCase()];
             const isGab = item.gabarito === l;
             const isUser = item.alternativa_marcada === l;
-            let cls = 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800';
-            if (isGab) cls = 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-200';
-            else if (isUser && !isGab) cls = 'bg-rose-50 dark:bg-rose-950/50 border-rose-500 text-rose-900 dark:text-rose-200';
-            return `<div class="p-2.5 rounded-lg border ${cls}"><strong>${l})</strong> ${escapeHtml(txt)}</div>`;
+            let cls = 'app-elevated';
+            let icon = '';
+            if (isGab) {
+              cls = 'bg-emerald-500/10 border border-emerald-500/40';
+              icon = SVG_ICONS.check;
+            } else if (isUser && !isGab) {
+              cls = 'bg-rose-500/10 border border-rose-500/40';
+              icon = SVG_ICONS.x;
+            }
+            return `<div class="p-3 rounded-lg flex items-start justify-between gap-2 ${cls}"><div><strong class="mr-1">${l})</strong>${escapeHtml(txt)}</div>${icon}</div>`;
           }).join('')}
         </div>
-        <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
-          <textarea id="comment-${item.questao_id}" rows="2" class="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs">${escapeHtml(commentText)}</textarea>
-          <button onclick="saveReviewComment(${item.questao_id})" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Salvar Comentário</button>
-        </div>
+        <details ${commentText.trim() ? 'open' : ''} class="pt-2 border-t app-border">
+          <summary class="text-xs font-semibold app-muted cursor-pointer select-none hover:opacity-80">
+            ${commentText.trim() ? 'Anotações e Comentário' : 'Adicionar anotação ou comentário'}
+          </summary>
+          <div class="mt-2.5 space-y-2">
+            <textarea id="comment-${item.questao_id}" rows="2" class="w-full px-3 py-2 rounded-lg app-input text-xs sm:text-sm">${escapeHtml(commentText)}</textarea>
+            <button onclick="saveReviewComment(${item.questao_id})" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Salvar Comentário</button>
+          </div>
+        </details>
       </div>
     `;
   }).join('');

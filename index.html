@@ -6,144 +6,328 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Meu Simulado" />
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="theme-color" content="#0B0F17" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Meu Simulado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     if (window.tailwind) {
-      tailwind.config = {
-        darkMode: 'class',
-      };
+      tailwind.config = { darkMode: 'class' };
     }
   </script>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
-    .question-text { white-space: pre-line; line-height: 1.7; }
-    header { padding-top: env(safe-area-inset-top); }
+    :root {
+      --bg-app: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #F1F5F9;
+      --bg-header: rgba(248, 250, 252, 0.85);
+      --border-hairline: #E2E8F0;
+      --text-primary: #0F172A;
+      --text-secondary: #64748B;
+      --scroll-thumb: #CBD5E1;
+    }
+    html.dark {
+      --bg-app: #0B0F17;
+      --bg-surface: #111827;
+      --bg-elevated: #1A2234;
+      --bg-header: rgba(11, 15, 23, 0.85);
+      --border-hairline: rgba(255, 255, 255, 0.08);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --scroll-thumb: #334155;
+    }
+    html.sepia {
+      --bg-app: #F6F2EA;
+      --bg-surface: #FCF9F4;
+      --bg-elevated: #EFE9DD;
+      --bg-header: rgba(246, 242, 234, 0.92);
+      --border-hairline: #D9D0BE;
+      --text-primary: #27272A;
+      --text-secondary: #57534E;
+      --scroll-thumb: #CFC5B0;
+    }
+
+    /* Alternativas A-E com contraste claro em todos os temas */
+    .alt-option {
+      background-color: #FFFFFF;
+      border-color: #CBD5E1;
+    }
+    .alt-option:hover { background-color: #F8FAFC; }
+    html.dark .alt-option {
+      background-color: #111827;
+      border-color: rgba(255, 255, 255, 0.11);
+    }
+    html.dark .alt-option:hover { background-color: #1A2234; }
+    html.sepia .alt-option {
+      background-color: #FAF6EE;
+      border-color: #CFC4AE;
+    }
+    html.sepia .alt-option:hover { background-color: #F0E9DC; }
+
+    /* Questao respondida na grade lateral */
+    .grid-answered {
+      background-color: #DCFCE7;
+      border: 1px solid #86EFAC;
+      color: #166534;
+    }
+    html.dark .grid-answered {
+      background-color: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6EE7B7;
+    }
+    html.sepia .grid-answered {
+      background-color: #DCE8DF;
+      border: 1px solid #7FA389;
+      color: #1F4A2C;
+    }
+
+    /* Contraste extra em badges no Sepia */
+    html.sepia .badge-indigo {
+      background-color: #E0E7FF !important;
+      border-color: #A5B4FC !important;
+      color: #3730A3 !important;
+    }
+    html.sepia .badge-rose {
+      background-color: #FFE4E6 !important;
+      border-color: #FDA4AF !important;
+      color: #9F1239 !important;
+    }
+
+    /* Checkbox customizado (sem quadrado branco no Dark) */
+    .app-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 1rem;
+      height: 1rem;
+      border-radius: 0.3rem;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-elevated);
+      display: inline-grid;
+      place-content: center;
+      cursor: pointer;
+      transition: all 150ms ease;
+    }
+    .app-checkbox:checked {
+      background-color: #4F46E5;
+      border-color: #4F46E5;
+    }
+    .app-checkbox:checked::after {
+      content: '';
+      width: 0.45rem;
+      height: 0.25rem;
+      border-left: 2px solid #fff;
+      border-bottom: 2px solid #fff;
+      transform: rotate(-45deg) translateY(-1px);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+    .app-header {
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-hairline);
+      padding-top: env(safe-area-inset-top);
+    }
+    .app-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+    }
+    .app-elevated {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+    }
+    .app-border {
+      border-color: var(--border-hairline);
+    }
+    .app-muted {
+      color: var(--text-secondary);
+    }
+    .app-input {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-primary);
+    }
+    .app-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35);
+      border-color: rgba(99, 102, 241, 0.6);
+    }
+    .question-text {
+      white-space: pre-line;
+      line-height: 1.7;
+    }
+    .font-serif-reading {
+      font-family: 'Source Serif 4', Georgia, Cambria, 'Times New Roman', serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Scrollbars discretas */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 9999px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
+<body class="min-h-screen antialiased">
   <!-- Header -->
-  <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
+  <header class="app-header sticky top-0 z-40 backdrop-blur-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5 cursor-pointer" onclick="navigate('dashboard')">
-        <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white font-bold flex items-center justify-center shadow">
+      <div class="flex items-center gap-2.5 cursor-pointer select-none" onclick="navigate('dashboard')">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white font-bold text-sm flex items-center justify-center tracking-tight">
           MS
         </div>
         <div>
-          <h1 class="font-bold text-base sm:text-lg leading-tight">Meu Simulado</h1>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">100% offline by Cassius Jansen</p>
+          <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">Meu Simulado</h1>
+          <p class="text-[11px] app-muted">100% offline by Cassius Jansen</p>
         </div>
       </div>
 
       <nav class="flex items-center gap-1 sm:gap-2">
-        <button onclick="navigate('dashboard')" class="px-2.5 py-2 rounded-lg text-xs sm:text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+        <button id="nav-dashboard" onclick="navigate('dashboard')" class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium hover:bg-indigo-500/10 transition">
           Início
         </button>
-        <button onclick="navigate('gerenciar')" class="px-2.5 py-2 rounded-lg text-xs sm:text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1">
+        <button id="nav-gerenciar" onclick="navigate('gerenciar')" class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium hover:bg-indigo-500/10 transition flex items-center gap-1.5">
           <span>Importar</span>
-          <span id="nav-pro-badge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300">PRO</span>
+          <span id="nav-pro-badge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">PRO</span>
         </button>
-        <button onclick="toggleTheme()" title="Alternar tema" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm">
-          ☀️/🌙
-        </button>
+
+        <!-- Seletor de 3 temas (Dark / Light / Sépia) -->
+        <div class="flex items-center p-0.5 rounded-lg app-elevated ml-1" role="group" aria-label="Tema">
+          <button id="theme-btn-dark" onclick="setTheme('dark')" title="Tema Escuro" class="p-1.5 rounded-md transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+          <button id="theme-btn-light" onclick="setTheme('light')" title="Tema Claro" class="p-1.5 rounded-md transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          </button>
+          <button id="theme-btn-sepia" onclick="setTheme('sepia')" title="Modo Leitura (Sépia)" class="p-1.5 rounded-md transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          </button>
+        </div>
       </nav>
+    </div>
+    <!-- Barra de progresso fina logo abaixo do cabeçalho fixo -->
+    <div id="sim-progress-wrap" class="hidden w-full h-[3px] bg-indigo-500/20 overflow-hidden">
+      <div id="sim-progress-bar" class="h-full bg-indigo-500 transition-all duration-200" style="width: 0%"></div>
     </div>
   </header>
 
   <!-- Toast -->
-  <div id="toast" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 hidden sm:max-w-sm px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-center sm:text-left"></div>
+  <div id="toast" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 hidden sm:max-w-sm rounded-xl shadow-lg overflow-hidden app-card"></div>
 
   <!-- Main -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 pb-12">
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-14">
     <!-- VIEW 1: DASHBOARD -->
     <section id="view-dashboard" class="space-y-6">
-      <div id="resume-banner" class="hidden p-4 rounded-xl border border-amber-400/50 bg-amber-50 dark:bg-amber-950/40 flex flex-wrap items-center justify-between gap-3">
+      <div id="resume-banner" class="hidden p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p class="font-semibold text-amber-800 dark:text-amber-300 text-sm">Simulado em andamento salvo neste aparelho.</p>
-          <p id="resume-banner-sub" class="text-xs text-amber-700 dark:text-amber-400 mt-0.5"></p>
+          <p class="font-semibold text-amber-600 dark:text-amber-300 text-sm">Simulado em andamento salvo neste aparelho.</p>
+          <p id="resume-banner-sub" class="text-xs app-muted mt-0.5"></p>
         </div>
         <div class="flex gap-2">
-          <button onclick="resumeSavedExam()" class="px-4 py-2 rounded-lg bg-amber-600 text-white text-xs sm:text-sm font-semibold">Retomar</button>
-          <button onclick="discardSavedExam()" class="px-3 py-2 rounded-lg border border-amber-500/50 text-amber-700 dark:text-amber-300 text-xs sm:text-sm">Descartar</button>
+          <button onclick="resumeSavedExam()" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold transition">Retomar</button>
+          <button onclick="discardSavedExam()" class="px-3 py-2 rounded-lg border border-amber-500/40 text-amber-600 dark:text-amber-300 text-xs sm:text-sm hover:bg-amber-500/10 transition">Descartar</button>
         </div>
       </div>
 
       <!-- Resumo -->
       <div class="grid grid-cols-3 gap-3 sm:gap-4">
-        <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Simulados</p>
-          <p id="stat-total-tentativas" class="text-2xl sm:text-3xl font-bold mt-1">0</p>
+        <div class="p-4 rounded-xl app-card">
+          <div class="flex items-center justify-between">
+            <p class="text-[10px] sm:text-xs uppercase tracking-wider app-muted font-medium">Simulados</p>
+            <svg class="w-4 h-4 app-muted opacity-60 hidden sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </div>
+          <p id="stat-total-tentativas" class="text-2xl sm:text-3xl font-bold mt-1 tabular-nums">0</p>
+          <p class="text-[11px] app-muted mt-0.5 hidden sm:block">total concluído</p>
         </div>
-        <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Média</p>
-          <p id="stat-media-acertos" class="text-2xl sm:text-3xl font-bold mt-1 text-indigo-600 dark:text-indigo-400">0%</p>
+        <div class="p-4 rounded-xl app-card">
+          <div class="flex items-center justify-between">
+            <p class="text-[10px] sm:text-xs uppercase tracking-wider app-muted font-medium">Média</p>
+            <svg class="w-4 h-4 text-indigo-500 opacity-70 hidden sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+          </div>
+          <p id="stat-media-acertos" class="text-2xl sm:text-3xl font-bold mt-1 text-indigo-500 tabular-nums">0,0%</p>
+          <p class="text-[11px] app-muted mt-0.5 hidden sm:block">aproveitamento</p>
         </div>
-        <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <p class="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Erros</p>
-          <p id="stat-total-erros" class="text-2xl sm:text-3xl font-bold mt-1 text-rose-600 dark:text-rose-400">0</p>
+        <div class="p-4 rounded-xl app-card">
+          <div class="flex items-center justify-between">
+            <p class="text-[10px] sm:text-xs uppercase tracking-wider app-muted font-medium">Erros</p>
+            <svg class="w-4 h-4 text-rose-500 opacity-70 hidden sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+          </div>
+          <p id="stat-total-erros" class="text-2xl sm:text-3xl font-bold mt-1 text-rose-500 tabular-nums">0</p>
+          <p class="text-[11px] app-muted mt-0.5 hidden sm:block">acumulados</p>
         </div>
       </div>
 
       <!-- Treino Rápido -->
-      <div class="p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+      <div class="p-4 sm:p-5 rounded-xl app-card space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-base font-semibold">Treino Rápido</h2>
-          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="toggle-modo-estudo" class="w-4 h-4 rounded accent-indigo-600" />
-            <span>Modo Estudo (ver gabarito e comentário na hora)</span>
+          <h2 class="text-base font-semibold tracking-tight">Treino Rápido</h2>
+          <label class="inline-flex items-center gap-2 text-xs font-medium app-muted cursor-pointer select-none">
+            <input type="checkbox" id="toggle-modo-estudo" class="app-checkbox" />
+            <span>Modo Estudo (gabarito e comentário na hora)</span>
           </label>
         </div>
         <div class="flex flex-col sm:flex-row gap-2.5">
-          <select id="select-disciplina-treino" class="flex-1 px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm">
+          <select id="select-disciplina-treino" class="flex-1 px-3 py-2.5 rounded-lg app-input text-sm">
             <option value="TODAS">Todas as disciplinas</option>
           </select>
           <div class="flex gap-2">
-            <button onclick="startTreinoDisciplina()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+            <button onclick="startTreinoDisciplina()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition active:scale-[0.99]">
               Treinar Matéria
             </button>
-            <button onclick="startRefazerErros()" class="flex-1 sm:flex-none px-4 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">
+            <button onclick="startRefazerErros()" class="badge-rose flex-1 sm:flex-none px-4 py-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-500/30 text-sm font-semibold transition active:scale-[0.99]">
               Refazer Erros
             </button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
-          <select id="select-qtd-treino" class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+          <select id="select-qtd-treino" class="px-2.5 py-1.5 rounded-lg app-input">
             <option value="20">20 questões</option>
             <option value="10">10 questões</option>
             <option value="40">40 questões</option>
             <option value="TODAS">Todas</option>
           </select>
-          <select id="select-filtro-treino" class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
+          <select id="select-filtro-treino" class="px-2.5 py-1.5 rounded-lg app-input">
             <option value="TODAS">Qualquer questão</option>
             <option value="INEDITAS">Apenas inéditas</option>
             <option value="COMENTADAS">Apenas com comentário</option>
           </select>
-          <label class="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-            <input type="checkbox" id="toggle-embaralhar-treino" checked class="w-3.5 h-3.5 rounded accent-indigo-600" />
+          <label class="inline-flex items-center gap-1.5 app-muted cursor-pointer select-none">
+            <input type="checkbox" id="toggle-embaralhar-treino" checked class="app-checkbox" />
             <span>Embaralhar</span>
           </label>
         </div>
       </div>
 
-      <!-- Provas + Gráfico -->
+      <!-- Provas + Desempenho -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 space-y-3">
-          <h2 class="text-lg font-semibold">Provas Disponíveis</h2>
-          <div id="lista-provas" class="space-y-3"></div>
+          <h2 class="text-lg font-semibold tracking-tight">Provas Disponíveis</h2>
+          <div id="lista-provas" class="space-y-4"></div>
         </div>
 
         <div class="space-y-4">
-          <div id="box-foco-semana" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
-            <h2 class="text-sm font-bold text-amber-700 dark:text-amber-300">🎯 Foco da Semana (Menor Desempenho)</h2>
+          <div id="box-foco-semana" class="hidden p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2.5">
+            <h2 class="text-xs uppercase tracking-wider font-bold text-amber-600 dark:text-amber-300 flex items-center gap-1.5">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+              <span>Foco da Semana</span>
+            </h2>
             <div id="foco-semana-lista" class="space-y-2"></div>
           </div>
 
           <div class="space-y-3">
-            <h2 class="text-lg font-semibold">Desempenho por Disciplina</h2>
-            <div id="grafico-disciplinas" class="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3"></div>
+            <h2 class="text-lg font-semibold tracking-tight">Desempenho por Disciplina</h2>
+            <div id="grafico-disciplinas" class="p-5 rounded-xl app-card space-y-3"></div>
           </div>
         </div>
       </div>
@@ -151,125 +335,126 @@
       <!-- Histórico -->
       <div class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-lg font-semibold">Histórico de Tentativas</h2>
+          <h2 class="text-lg font-semibold tracking-tight">Histórico de Tentativas</h2>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button onclick="exportBackup()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
-              ⬇ Backup
+            <button onclick="exportBackup()" class="px-3 py-1.5 rounded-lg app-elevated text-xs font-medium hover:opacity-80 transition inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              <span>Backup</span>
             </button>
-            <button onclick="document.getElementById('input-import-backup').click()" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
-              ⬆ Restaurar
+            <button onclick="document.getElementById('input-import-backup').click()" class="px-3 py-1.5 rounded-lg app-elevated text-xs font-medium hover:opacity-80 transition inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+              <span>Restaurar</span>
             </button>
             <input type="file" id="input-import-backup" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
-            <button onclick="clearHistorico()" class="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 text-xs font-semibold">
+            <button onclick="clearHistorico()" class="px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold hover:bg-rose-500/20 transition">
               Limpar Histórico
             </button>
           </div>
         </div>
-        <div id="lista-historico" class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden"></div>
+        <div id="lista-historico" class="rounded-xl app-card overflow-hidden"></div>
       </div>
     </section>
 
     <!-- VIEW 2: SIMULADO -->
     <section id="view-simulado" class="hidden space-y-4">
-      <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div class="p-3.5 sm:p-4 rounded-xl app-card flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
-          <span id="sim-modo-badge" class="inline-block text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300 mb-1">Prova</span>
-          <h2 id="sim-titulo" class="text-sm sm:text-lg font-bold truncate"></h2>
+          <span id="sim-modo-badge" class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-500 border border-indigo-500/30 mb-1">Prova</span>
+          <h2 id="sim-titulo" class="text-sm sm:text-base font-bold truncate"></h2>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
+        <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end">
           <div class="flex items-center gap-1.5">
-            <div class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono text-base font-bold" id="sim-timer">05:00:00</div>
-            <button id="btn-zen-timer" onclick="toggleZenTimer()" title="Ocultar/mostrar cronômetro" class="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium">👁️</button>
-            <button id="btn-pause-timer" onclick="toggleTimerPause()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-medium">Pausar</button>
+            <div class="px-3 py-1.5 rounded-lg app-elevated font-mono text-sm sm:text-base font-bold tabular-nums transition-colors" id="sim-timer">05:00:00</div>
+            <button id="btn-zen-timer" onclick="toggleZenTimer()" title="Ocultar/mostrar cronômetro" class="p-2 rounded-lg app-elevated hover:opacity-80 transition"></button>
+            <button id="btn-pause-timer" onclick="toggleTimerPause()" class="px-2.5 py-1.5 rounded-lg app-elevated text-xs font-medium hover:opacity-80 transition">Pausar</button>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button onclick="changeFontSize(-1)" title="Diminuir fonte" class="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold">A-</button>
-            <button onclick="changeFontSize(1)" title="Aumentar fonte" class="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold">A+</button>
-            <button onclick="confirmFinishExam()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold">Finalizar</button>
+          <div class="flex items-center gap-1">
+            <button id="btn-toggle-serif" onclick="toggleSerifFont()" title="Alternar fonte Sans / Serifa" class="px-2 py-1.5 rounded-lg app-elevated text-xs font-semibold hover:opacity-80 transition">Aa</button>
+            <button onclick="changeFontSize(-1)" title="Diminuir fonte" class="px-2 py-1.5 rounded-lg app-elevated text-xs font-bold hover:opacity-80 transition">A-</button>
+            <button onclick="changeFontSize(1)" title="Aumentar fonte" class="px-2 py-1.5 rounded-lg app-elevated text-xs font-bold hover:opacity-80 transition">A+</button>
+            <button id="btn-toggle-focus" onclick="toggleFocusMode()" title="Modo Foco (recolher grade lateral)" class="hidden lg:inline-flex p-2 rounded-lg app-elevated hover:opacity-80 transition"></button>
+            <button onclick="confirmFinishExam()" class="ml-1 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition active:scale-[0.99]">Finalizar</button>
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
-        <div class="lg:col-span-3 p-5 sm:p-6 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between min-h-[420px]">
-          <div>
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+      <div id="sim-layout-grid" class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+        <div id="sim-main-col" class="lg:col-span-3 p-5 sm:p-7 rounded-xl app-card flex flex-col justify-between min-h-[440px]">
+          <div class="max-w-3xl w-full mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-5 border-b app-border">
               <div class="flex items-center gap-2">
-                <span id="q-numero-badge" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs sm:text-sm font-bold">Questão 1</span>
-                <span id="q-disciplina-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium"></span>
+                <span id="q-numero-badge" class="badge-indigo px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-500 border border-indigo-500/30 text-xs sm:text-sm font-bold tabular-nums">Questão 1</span>
+                <span id="q-disciplina-badge" class="px-2.5 py-1 rounded-lg app-elevated app-muted text-xs font-medium"></span>
               </div>
-              <button id="btn-marcar-revisao" onclick="toggleRevisao()" class="px-3 py-1.5 rounded-lg border text-xs font-semibold">
-                🚩 Revisão
-              </button>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button id="conf-certeza" onclick="setConfianca('certeza')" class="px-2 py-1 rounded-lg border app-border font-medium transition">Certeza</button>
+                <button id="conf-duvida" onclick="setConfianca('duvida')" class="px-2 py-1 rounded-lg border app-border font-medium transition">Dúvida</button>
+                <button id="conf-chute" onclick="setConfianca('chute')" class="px-2 py-1 rounded-lg border app-border font-medium transition">Chute</button>
+                <button id="btn-marcar-revisao" onclick="toggleRevisao()" class="px-2.5 py-1 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition"></button>
+              </div>
             </div>
 
-            <div id="q-enunciado" class="question-text text-sm sm:text-base text-slate-800 dark:text-slate-100 mb-5"></div>
+            <div id="q-enunciado" class="question-text text-sm sm:text-base mb-6 space-y-3"></div>
             <div id="q-alternativas" class="space-y-2.5"></div>
-            <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
-              <span class="text-slate-500 dark:text-slate-400 font-medium">Confiança:</span>
-              <button id="conf-certeza" onclick="setConfianca('certeza')" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">✓ Certeza</button>
-              <button id="conf-duvida" onclick="setConfianca('duvida')" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">? Dúvida</button>
-              <button id="conf-chute" onclick="setConfianca('chute')" class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium">🎲 Chute</button>
-            </div>
             <div id="q-estudo-feedback" class="hidden mt-4 p-4 rounded-xl border text-sm space-y-1.5"></div>
           </div>
 
-          <div class="pt-5 mt-5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-            <button onclick="prevQuestion()" class="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">← Anterior</button>
-            <button onclick="nextQuestion()" class="px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Próxima →</button>
+          <div class="max-w-3xl w-full mx-auto pt-5 mt-6 border-t app-border flex items-center justify-between gap-3">
+            <button onclick="prevQuestion()" class="px-4 py-2.5 rounded-lg app-elevated text-sm font-medium hover:opacity-80 transition active:scale-[0.99]">← Anterior</button>
+            <button onclick="nextQuestion()" class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition active:scale-[0.99]">Próxima →</button>
           </div>
         </div>
 
-        <aside class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 h-fit space-y-3">
+        <aside id="sim-sidebar" class="p-4 rounded-xl app-card h-fit space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="font-semibold text-sm">Questões</h3>
-            <span id="sim-progresso-texto" class="text-xs text-slate-500 dark:text-slate-400">0/0</span>
+            <span id="sim-progresso-texto" class="text-xs app-muted tabular-nums">0/0</span>
           </div>
           <div class="flex flex-wrap gap-1">
-            <button id="sf-todas" onclick="setSidebarFilter('todas')" class="px-2 py-1 rounded text-[11px] font-semibold bg-indigo-600 text-white">Todas</button>
-            <button id="sf-branco" onclick="setSidebarFilter('branco')" class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-800">Em branco</button>
-            <button id="sf-revisao" onclick="setSidebarFilter('revisao')" class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-800">Revisão</button>
-            <button id="sf-duvida" onclick="setSidebarFilter('duvida')" class="px-2 py-1 rounded text-[11px] font-semibold bg-slate-200 dark:bg-slate-800">Dúvida</button>
+            <button id="sf-todas" onclick="setSidebarFilter('todas')" class="px-2 py-1 rounded-md text-[11px] font-semibold">Todas</button>
+            <button id="sf-branco" onclick="setSidebarFilter('branco')" class="px-2 py-1 rounded-md text-[11px] font-semibold">Em branco</button>
+            <button id="sf-revisao" onclick="setSidebarFilter('revisao')" class="px-2 py-1 rounded-md text-[11px] font-semibold">Revisão</button>
+            <button id="sf-duvida" onclick="setSidebarFilter('duvida')" class="px-2 py-1 rounded-md text-[11px] font-semibold">Dúvida</button>
           </div>
-          <div id="sim-grid-questoes" class="grid grid-cols-6 sm:grid-cols-10 lg:grid-cols-5 gap-1.5 max-h-[300px] lg:max-h-[420px] overflow-y-auto"></div>
+          <div id="sim-grid-questoes" class="grid grid-cols-6 sm:grid-cols-10 lg:grid-cols-5 gap-1.5 max-h-[300px] lg:max-h-[420px] overflow-y-auto pr-1"></div>
         </aside>
       </div>
     </section>
 
     <!-- VIEW 3: RESULTADO -->
     <section id="view-resultado" class="hidden space-y-6">
-      <button onclick="navigate('dashboard')" class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">← Voltar ao Início</button>
+      <button onclick="navigate('dashboard')" class="text-sm text-indigo-500 hover:underline inline-flex items-center gap-1">← Voltar ao Início</button>
 
       <div id="res-banner" class="p-5 sm:p-6 rounded-2xl border flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p id="res-prova-titulo" class="text-xs sm:text-sm opacity-80"></p>
-          <h2 id="res-nota-destaque" class="text-2xl sm:text-3xl font-extrabold mt-1"></h2>
-          <p id="res-tempo-gasto" class="text-xs sm:text-sm mt-1 opacity-80"></p>
+          <p id="res-prova-titulo" class="text-xs sm:text-sm app-muted"></p>
+          <h2 id="res-nota-destaque" class="text-2xl sm:text-3xl font-extrabold mt-1 tabular-nums"></h2>
+          <p id="res-tempo-gasto" class="text-xs sm:text-sm mt-1 app-muted tabular-nums"></p>
         </div>
-        <div id="res-status-badge" class="px-4 py-2 rounded-xl text-sm sm:text-lg font-bold"></div>
+        <div id="res-status-badge" class="px-4 py-2 rounded-xl text-sm sm:text-base font-bold border"></div>
       </div>
 
-      <div class="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+      <div class="p-5 rounded-xl app-card">
         <h3 class="font-semibold mb-3">Acertos por Disciplina</h3>
         <div id="res-breakdown" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </div>
 
       <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-lg font-semibold">Revisão das Questões</h3>
+          <h3 class="text-lg font-semibold tracking-tight">Revisão das Questões</h3>
           <div class="flex flex-wrap gap-1.5">
-            <button id="tab-erradas" onclick="filterReview('erradas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white">Erradas</button>
-            <button id="tab-acertadas" onclick="filterReview('acertadas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Acertadas</button>
-            <button id="tab-branco" onclick="filterReview('branco')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Em branco</button>
-            <button id="tab-revisao" onclick="filterReview('revisao')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Revisão</button>
-            <button id="tab-duvida" onclick="filterReview('duvida')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Dúvida/Chute</button>
-            <button id="tab-todas" onclick="filterReview('todas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-slate-200 dark:bg-slate-800">Todas</button>
+            <button id="tab-erradas" onclick="filterReview('erradas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium">Erradas</button>
+            <button id="tab-acertadas" onclick="filterReview('acertadas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium">Acertadas</button>
+            <button id="tab-branco" onclick="filterReview('branco')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium">Em branco</button>
+            <button id="tab-revisao" onclick="filterReview('revisao')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium">Revisão</button>
+            <button id="tab-duvida" onclick="filterReview('duvida')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium">Dúvida/Chute</button>
+            <button id="tab-todas" onclick="filterReview('todas')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium">Todas</button>
           </div>
         </div>
         <div class="flex flex-col sm:flex-row gap-2">
-          <input type="text" id="input-review-search" oninput="filterReview(currentReviewFilter)" placeholder="Buscar por palavra no enunciado ou comentário..." class="flex-1 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm" />
-          <select id="select-review-disciplina" onchange="filterReview(currentReviewFilter)" class="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm">
+          <input type="text" id="input-review-search" oninput="filterReview(currentReviewFilter)" placeholder="Buscar por palavra no enunciado ou comentário..." class="flex-1 px-3 py-2 rounded-lg app-input text-xs sm:text-sm" />
+          <select id="select-review-disciplina" onchange="filterReview(currentReviewFilter)" class="px-3 py-2 rounded-lg app-input text-xs sm:text-sm">
             <option value="TODAS">Todas as disciplinas</option>
           </select>
         </div>
@@ -279,54 +464,50 @@
 
     <!-- VIEW 4: IMPORTAR JSON (PREMIUM) -->
     <section id="view-gerenciar" class="hidden space-y-6">
-      <!-- Paywall Premium (exibido quando não está ativado) -->
-      <div id="premium-paywall" class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-amber-500/40 shadow-sm space-y-5 max-w-2xl">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-600 dark:text-amber-300 mb-2">🔒 RECURSO PRO</span>
-            <h2 class="text-xl font-bold">Importar Provas Personalizadas (JSON)</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Desbloqueie o <strong>Meu Simulado Pro</strong> para importar quantas provas quiser (OAB, TJSP, VUNESP, FCC, CESPE e outros concursos) diretamente no seu aparelho, além de acesso a futuras novidades Pro.
-            </p>
-          </div>
+      <div id="premium-paywall" class="p-6 rounded-2xl app-card border-amber-500/30 space-y-5 max-w-2xl">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30 mb-2">RECURSO PRO</span>
+          <h2 class="text-xl font-bold tracking-tight">Importar Provas Personalizadas (JSON)</h2>
+          <p class="text-sm app-muted mt-1">
+            Desbloqueie o <strong>Meu Simulado Pro</strong> para importar quantas provas quiser (OAB, TJSP, VUNESP, FCC, CESPE e outros concursos) diretamente no seu aparelho.
+          </p>
         </div>
 
-        <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+        <div class="p-4 rounded-xl app-elevated flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Acesso vitalício no aparelho</p>
-            <p id="premium-preco-label" class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">R$ 19,90 (pagamento único)</p>
+            <p class="text-xs app-muted">Acesso vitalício no aparelho</p>
+            <p id="premium-preco-label" class="text-lg font-extrabold text-indigo-500">R$ 19,90 (pagamento único)</p>
           </div>
-          <button onclick="openCheckoutMercadoPago()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow transition">
+          <button onclick="openCheckoutMercadoPago()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition active:scale-[0.99]">
             Desbloquear via Mercado Pago
           </button>
         </div>
 
-        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-          <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Já realizou o pagamento? Ative com o mesmo e-mail usado no Mercado Pago:</p>
+        <div class="pt-4 border-t app-border space-y-2.5">
+          <p class="text-xs font-semibold app-muted">Já realizou o pagamento? Ative com o mesmo e-mail usado no Mercado Pago:</p>
           <form onsubmit="handleActivatePremium(event)" class="flex flex-col sm:flex-row gap-2">
-            <input type="email" id="input-premium-email" placeholder="seu-email@exemplo.com" required class="flex-1 px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm" />
-            <button type="submit" id="btn-ativar-pro" class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+            <input type="email" id="input-premium-email" placeholder="seu-email@exemplo.com" required class="flex-1 px-3 py-2.5 rounded-lg app-input text-sm" />
+            <button type="submit" id="btn-ativar-pro" class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">
               Ativar Pro
             </button>
           </form>
         </div>
       </div>
 
-      <!-- Conteúdo desbloqueado (exibido apenas para usuários Pro) -->
-      <div id="premium-unlocked" class="hidden p-6 rounded-xl bg-white dark:bg-slate-900 border border-emerald-500/40 space-y-4 max-w-2xl">
+      <div id="premium-unlocked" class="hidden p-6 rounded-2xl app-card border-emerald-500/30 space-y-4 max-w-2xl">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 mb-1">✓ PLANO PRO ATIVO</span>
-            <h2 class="text-lg font-semibold">Importar Nova Prova via JSON (Offline)</h2>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 mb-1">PLANO PRO ATIVO</span>
+            <h2 class="text-lg font-semibold tracking-tight">Importar Nova Prova via JSON (Offline)</h2>
           </div>
-          <span id="premium-user-email" class="text-xs text-slate-500 dark:text-slate-400"></span>
+          <span id="premium-user-email" class="text-xs app-muted"></span>
         </div>
-        <p class="text-sm text-slate-500 dark:text-slate-400">
+        <p class="text-sm app-muted">
           Selecione um arquivo <code>.json</code> no seu iPhone ou computador. Ele ficará salvo localmente neste aparelho.
         </p>
         <form onsubmit="handleImportJson(event)" class="space-y-3">
-          <input type="file" id="file-json" accept=".json,application/json" required class="block w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 dark:file:bg-indigo-900/50 dark:file:text-indigo-300" />
-          <button type="submit" class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+          <input type="file" id="file-json" accept=".json,application/json" required class="block w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-500/15 file:text-indigo-500" />
+          <button type="submit" class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
             Importar Prova JSON
           </button>
         </form>
@@ -336,12 +517,24 @@
 
   <!-- Modal Finalizar -->
   <div id="modal-finish" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="max-w-md w-full p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl space-y-4">
+    <div class="max-w-md w-full p-6 rounded-2xl app-card shadow-2xl space-y-4">
       <h3 class="text-lg font-bold">Finalizar Simulado?</h3>
-      <p id="modal-finish-text" class="text-sm text-slate-600 dark:text-slate-300"></p>
+      <p id="modal-finish-text" class="text-sm app-muted"></p>
       <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeFinishModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-medium">Continuar</button>
-        <button id="btn-confirm-finish" onclick="submitExam()" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Ver Nota</button>
+        <button onclick="closeFinishModal()" class="px-4 py-2 rounded-lg app-elevated text-sm font-medium hover:opacity-80 transition">Continuar</button>
+        <button id="btn-confirm-finish" onclick="submitExam()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">Ver Nota</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirm Genérico (substitui confirm() nativo) -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-md w-full p-6 rounded-2xl app-card shadow-2xl space-y-4">
+      <h3 id="modal-confirm-title" class="text-lg font-bold">Confirmar ação</h3>
+      <p id="modal-confirm-msg" class="text-sm app-muted"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="modal-confirm-cancel" class="px-4 py-2 rounded-lg app-elevated text-sm font-medium hover:opacity-80 transition">Cancelar</button>
+        <button id="modal-confirm-ok" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold transition">Confirmar</button>
       </div>
     </div>
   </div>
